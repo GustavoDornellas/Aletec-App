@@ -1,189 +1,467 @@
 'use client';
 
-import { Banknote, BarChart3, Boxes, CalendarCheck, Package, ShoppingCart } from 'lucide-react';
-import { motion } from 'motion/react';
-import { SoldBrandsChart } from '@/components/SoldBrandsChart';
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowDownRight,
+  ArrowUpRight,
+  Boxes,
+  ChevronRight,
+  ClipboardList,
+  PackagePlus,
+  Receipt,
+  RotateCcw,
+  Store,
+  Tags,
+  TrendingUp,
+  Wallet,
+} from 'lucide-react';
+import { SalesChart } from '@/components/SalesChart';
+import { Badge, SegmentedControl } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card, CardHeader, EmptyState, PageHeader, Skeleton } from '@/components/ui/Card';
+import {
+  buildRecentMovements,
+  buildSalesSeries,
+  buildStockByStatus,
+  CHART_PERIODS,
+  computeDashboardKpis,
+  summarizeSalesFinancials,
+} from '@/utils/analytics';
 import { createSoldBrandBreakdown } from '@/utils/inventory';
+import { getReturnStatusLabel, getReturnStatusTone } from '@/utils/produtoConstants';
+import { cn } from '@/utils/cn';
+import {
+  computeVariation,
+  formatCurrency,
+  formatDate,
+  formatNumber,
+  formatRelativeTime,
+  formatVariation,
+} from '@/utils/format';
 
-function formatCurrency(value) {
-  return `R$ ${Number(value || 0).toLocaleString('pt-BR', {
-    minimumFractionDigits: 2,
-  })}`;
-}
+const BAR_TONES = {
+  neutral: 'bg-fg-subtle',
+  accent: 'bg-accent',
+  success: 'bg-success',
+  warning: 'bg-warning',
+  danger: 'bg-danger',
+};
 
-export function DashboardView({ products, returns = [], sales = [], summary }) {
-  const stats = [
-    {
-      label: 'Valor em estoque',
-      value: formatCurrency(summary.inventoryValue),
-      sub: 'Unidades fisicamente em estoque',
-      icon: Boxes,
-    },
-    {
-      label: 'Valor anunciado',
-      value: formatCurrency(summary.announcedValue),
-      sub: 'Unidades anunciadas para venda',
-      icon: ShoppingCart,
-    },
-    {
-      label: 'Valor vendido',
-      value: formatCurrency(summary.soldValue),
-      sub: 'Vendas concluidas sem devolucao',
-      icon: Banknote,
-    },
-    {
-      label: 'Ganhos futuros',
-      value: formatCurrency(summary.futureEarnings),
-      sub: 'Liquido ainda sem recebimento vencido',
-      icon: CalendarCheck,
-    },
-    {
-      label: 'Recebido no mes',
-      value: formatCurrency(summary.receivedThisMonth),
-      sub: 'Saldo liquido recebido no mes atual',
-      icon: Banknote,
-    },
-    {
-      label: 'Quantidade',
-      value: summary.totalUnits.toLocaleString('pt-BR'),
-      sub: `${summary.totalProducts} modelos cadastrados`,
-      icon: Package,
-    },
-  ];
+function Variation({ value, invert = false, suffix = 'vs. mês anterior' }) {
+  if (value === null || value === undefined) {
+    return <span className="text-xs text-fg-subtle">Sem base de comparação</span>;
+  }
 
-  const soldBrandsSummary = createSoldBrandBreakdown(products, sales, returns);
+  const isPositive = value >= 0;
+  const isGood = invert ? !isPositive : isPositive;
+  const Icon = isPositive ? ArrowUpRight : ArrowDownRight;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="space-y-6 p-4 md:space-y-8 md:p-8"
-    >
-      <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end [&_h2]:dark:text-blue-100 [&_p]:dark:text-blue-200/90">
-        <div>
-          <h2 className="font-headline text-3xl font-extrabold tracking-tight text-slate-900">
-            Dashboard
-          </h2>
-          <p className="mt-1 text-sm font-medium uppercase tracking-wider text-on-surface-variant">
-            Visao geral do estoque e da operacao
-          </p>
-        </div>
+    <span className="inline-flex items-center gap-1 text-xs">
+      <span className={cn('inline-flex items-center gap-0.5 font-semibold', isGood ? 'text-success' : 'text-danger')}>
+        <Icon size={13} aria-hidden="true" />
+        {formatVariation(value)}
+      </span>
+      <span className="text-fg-subtle">{suffix}</span>
+    </span>
+  );
+}
 
-        <div className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm md:w-auto dark:border-[#45413c] dark:bg-[#2b2927]">
-          <p className="text-[11px] font-black uppercase tracking-[0.24em] text-on-surface-variant dark:text-blue-200/85">
-            Resumo rapido
-          </p>
-          <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-blue-50">
-            {summary.totalProducts} modelos cadastrados e{' '}
-            {summary.inStockUnits.toLocaleString('pt-BR')} unidades em estoque
-          </p>
-        </div>
+function KpiCard({ label, icon: Icon, value, complement, footer }) {
+  return (
+    <Card className="flex flex-col p-5">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[13px] font-medium text-fg-muted">{label}</p>
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-elevated text-fg-subtle">
+          <Icon size={16} aria-hidden="true" />
+        </span>
       </div>
+      <p className="tabular mt-3 text-[26px] font-semibold leading-tight tracking-tight text-fg">{value}</p>
+      <p className="mt-1 text-xs text-fg-subtle">{complement}</p>
+      <div className="mt-auto pt-4">{footer}</div>
+    </Card>
+  );
+}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 md:gap-6">
-        {stats.map((stat) => (
-          <div
-            key={stat.label}
-            className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm transition-shadow hover:shadow-md md:p-6 dark:border-[#45413c] dark:bg-[#2b2927]"
-          >
-            <div className="mb-4 flex items-start justify-between">
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant dark:text-blue-200/85">
-                {stat.label}
-              </span>
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <stat.icon size={18} />
-              </div>
-            </div>
-
-            <div className="flex flex-col">
-              <span className="font-headline text-2xl font-extrabold tracking-tight text-on-surface md:text-3xl dark:text-blue-50">
-                {stat.value}
-              </span>
-              <span className="mt-2 text-[11px] font-bold text-tertiary md:text-xs dark:text-emerald-300">
-                {stat.sub}
-              </span>
-            </div>
-          </div>
+export function DashboardSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-label="Carregando dashboard">
+      <div className="space-y-2">
+        <Skeleton className="h-7 w-40" />
+        <Skeleton className="h-4 w-72" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Card key={index} className="space-y-4 p-5">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-8 w-36" />
+            <Skeleton className="h-3 w-44" />
+          </Card>
         ))}
       </div>
+      <Card className="space-y-5 p-5">
+        <div className="flex justify-between">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-8 w-64" />
+        </div>
+        <Skeleton className="h-[260px] w-full" />
+      </Card>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {Array.from({ length: 3 }, (_, index) => (
+          <Card key={index} className="space-y-3 p-5">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-3 w-full" />
+            <Skeleton className="h-3 w-5/6" />
+            <Skeleton className="h-3 w-2/3" />
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm dark:border-[#45413c] dark:bg-[#2b2927] lg:col-span-7">
-          <h3 className="mb-6 flex items-center gap-2 font-headline font-bold text-on-surface dark:text-blue-50">
-            <BarChart3 className="text-primary" size={20} />
-            Distribuicao por Categoria
-          </h3>
+function MovementIcon({ type }) {
+  const map = {
+    sale: { icon: Receipt, className: 'text-success bg-success-soft' },
+    return: { icon: RotateCcw, className: 'text-danger bg-danger-soft' },
+    unit: { icon: PackagePlus, className: 'text-[#9cc0fb] bg-accent-soft' },
+  };
+  const { icon: Icon, className } = map[type] || map.unit;
 
-          <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-2">
-            <div className="space-y-4">
-              {summary.categories.map((category) => {
-                const percentage =
-                  summary.totalProducts > 0
-                    ? Math.round((category.value / summary.totalProducts) * 100)
-                    : 0;
+  return (
+    <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', className)}>
+      <Icon size={15} aria-hidden="true" />
+    </span>
+  );
+}
 
-                return (
-                  <div
-                    key={category.label}
-                    className="rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-4 dark:border-[#45413c] dark:bg-[#242220]"
-                  >
-                    <div className="mb-2 flex justify-between text-xs font-bold">
-                      <span className="text-slate-900 dark:text-blue-50">{category.label}</span>
-                      <span className="text-on-surface-variant dark:text-blue-200/85">
-                        {percentage}%
-                      </span>
-                    </div>
-                    <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-[#34322f]">
-                      <div
-                        style={{ width: `${percentage}%` }}
-                        className="h-2.5 rounded-full bg-primary"
-                      />
-                    </div>
-                    <p className="mt-2 text-[11px] font-medium text-on-surface-variant dark:text-blue-200/80">
-                      {category.value} modelo(s)
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
+export function DashboardView({
+  products = [],
+  unitsByProduct = {},
+  sales = [],
+  returns = [],
+  summary,
+  mlStatus,
+  onNavigate,
+}) {
+  const [metric, setMetric] = useState('revenue');
+  const [period, setPeriod] = useState('30d');
 
-            <div className="rounded-2xl border border-slate-100 bg-slate-50 p-6 dark:border-[#45413c] dark:bg-[#242220]">
-              <div className="space-y-4">
-                <div>
-                  <p className="mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant dark:text-blue-200/85">
-                    Status operacional
-                  </p>
-                  <p className="text-lg font-extrabold text-slate-900 dark:text-blue-50">
-                    {summary.inStockUnits > 0 ? 'Estoque ativo' : 'Sem estoque fisico'}
-                  </p>
-                </div>
+  const kpis = useMemo(() => computeDashboardKpis(summary, sales, returns), [returns, sales, summary]);
+  const series = useMemo(() => buildSalesSeries(sales, returns, period), [period, returns, sales]);
+  const stockByStatus = useMemo(() => buildStockByStatus(products, unitsByProduct), [products, unitsByProduct]);
+  const brands = useMemo(() => createSoldBrandBreakdown(products, sales, returns), [products, returns, sales]);
+  const movements = useMemo(
+    () => buildRecentMovements(products, unitsByProduct, sales, returns),
+    [products, returns, sales, unitsByProduct]
+  );
+  const allTime = useMemo(() => summarizeSalesFinancials(sales, returns), [returns, sales]);
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-[#4b4741] dark:bg-[#2b2927]">
-                    <p className="text-[10px] font-black uppercase tracking-[0.16em] text-on-surface-variant dark:text-blue-200/85">
-                      Em estoque
-                    </p>
-                    <p className="mt-1 text-xl font-extrabold text-slate-900 dark:text-blue-50">
-                      {summary.inStockUnits}
-                    </p>
-                  </div>
+  const chartData = series.buckets.map((bucket) => ({
+    key: bucket.key,
+    label: bucket.label,
+    fullLabel: bucket.fullLabel,
+    value: metric === 'revenue' ? bucket.revenue : bucket.units,
+  }));
+  const periodTotal = metric === 'revenue' ? series.totals.revenue : series.totals.units;
+  const periodVariation = computeVariation(
+    periodTotal,
+    metric === 'revenue' ? series.previousTotals.revenue : series.previousTotals.units
+  );
+  const periodLabel = CHART_PERIODS.find((item) => item.value === period)?.label;
+  const totalStockUnits = stockByStatus.reduce((total, item) => total + item.value, 0);
+  const maxBrand = brands.breakdown[0]?.value || 0;
+  const today = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
-                  <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-[#4b4741] dark:bg-[#2b2927]">
-                    <p className="text-[10px] font-black uppercase tracking-[0.16em] text-on-surface-variant dark:text-blue-200/85">
-                      Devolvidas
-                    </p>
-                    <p className="mt-1 text-xl font-extrabold text-slate-900 dark:text-blue-50">
-                      {summary.returnedUnits}
-                    </p>
-                  </div>
-                </div>
-              </div>
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Dashboard"
+        description={<span className="capitalize">{today}</span>}
+        actions={
+          <>
+            <Button icon={Boxes} onClick={() => onNavigate('inventory')}>
+              Ver estoque
+            </Button>
+            <Button variant="primary" icon={Receipt} onClick={() => onNavigate('sales', { openSale: true })}>
+              Registrar venda
+            </Button>
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard
+          label="Estoque disponível"
+          icon={Boxes}
+          value={`${formatNumber(kpis.stock.available)} un.`}
+          complement={`${formatNumber(kpis.stock.inStock)} em estoque · ${formatNumber(kpis.stock.announced)} anunciadas`}
+          footer={<span className="text-xs text-fg-subtle">Valor de tabela: {formatCurrency(kpis.stock.value)}</span>}
+        />
+        <KpiCard
+          label="Vendas do mês"
+          icon={TrendingUp}
+          value={formatCurrency(kpis.salesMonth.revenue)}
+          complement={`${formatNumber(kpis.salesMonth.count)} unidade(s) vendida(s) · valor bruto`}
+          footer={<Variation value={kpis.salesMonth.variation} />}
+        />
+        <KpiCard
+          label="Saldo recebido"
+          icon={Wallet}
+          value={formatCurrency(kpis.received.value)}
+          complement={`${formatCurrency(kpis.received.receivable)} a receber`}
+          footer={<Variation value={kpis.received.variation} />}
+        />
+        <KpiCard
+          label="Devoluções"
+          icon={RotateCcw}
+          value={formatNumber(kpis.returns.confirmed)}
+          complement={
+            kpis.returns.loss > 0
+              ? `Confirmadas no mês · prejuízo ${formatCurrency(kpis.returns.loss)}`
+              : 'Confirmadas no mês · sem prejuízo'
+          }
+          footer={
+            kpis.returns.openRequests > 0 ? (
+              <button
+                type="button"
+                onClick={() => onNavigate('returns')}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-warning hover:underline"
+              >
+                <AlertTriangle size={13} aria-hidden="true" />
+                {kpis.returns.openRequests} solicitação(ões) em aberto
+              </button>
+            ) : (
+              <Variation value={kpis.returns.variation} invert />
+            )
+          }
+        />
+      </div>
+
+      <Card>
+        <div className="flex flex-col gap-4 px-5 pt-5 md:flex-row md:items-start md:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-fg">
+              {metric === 'revenue' ? 'Faturamento' : 'Unidades vendidas'}
+            </p>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <p className="tabular text-2xl font-semibold tracking-tight text-fg">
+                {metric === 'revenue' ? formatCurrency(periodTotal) : `${formatNumber(periodTotal)} un.`}
+              </p>
+              <Variation value={periodVariation} suffix={`vs. ${periodLabel} anteriores`} />
             </div>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedControl
+              label="Metrica do grafico"
+              value={metric}
+              onChange={setMetric}
+              options={[
+                { value: 'revenue', label: 'Faturamento' },
+                { value: 'units', label: 'Unidades' },
+              ]}
+            />
+            <SegmentedControl label="Periodo do grafico" value={period} onChange={setPeriod} options={CHART_PERIODS} />
+          </div>
         </div>
+        <div className="px-3 pb-4 pt-4 sm:px-5">
+          {series.totals.units === 0 ? (
+            <EmptyState
+              icon={TrendingUp}
+              title="Nenhuma venda neste período"
+              description="O gráfico é preenchido com as vendas registradas. Selecione outro período ou registre uma venda."
+              className="h-[260px]"
+            />
+          ) : (
+            <SalesChart
+              data={chartData}
+              metric={metric}
+              ariaLabel={`Grafico de ${metric === 'revenue' ? 'faturamento' : 'unidades vendidas'} nos ultimos ${periodLabel}. Use as setas para navegar.`}
+            />
+          )}
+        </div>
+      </Card>
 
-        <SoldBrandsChart brandsSummary={soldBrandsSummary} />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="pb-5">
+          <CardHeader
+            title="Estoque por status"
+            description={`${formatNumber(totalStockUnits)} unidade(s) cadastrada(s)`}
+            icon={Boxes}
+          />
+          <ul className="mt-4 space-y-3.5 px-5">
+            {stockByStatus.map((item) => (
+              <li key={item.status}>
+                <div className="mb-1.5 flex items-center justify-between text-[13px]">
+                  <span className="text-fg-muted">{item.label}</span>
+                  <span className="tabular font-semibold text-fg">{formatNumber(item.value)}</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-elevated">
+                  <div
+                    className={cn('h-full rounded-full transition-[width] duration-500', BAR_TONES[item.tone])}
+                    style={{ width: `${item.percentage}%` }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        <Card className="pb-5">
+          <CardHeader
+            title="Marcas mais vendidas"
+            description={`${formatNumber(brands.totalSold)} venda(s) concluída(s)`}
+            icon={Tags}
+          />
+          {brands.breakdown.length === 0 ? (
+            <div className="px-5 pt-4">
+              <EmptyState title="Sem vendas registradas" description="O ranking aparece após as primeiras vendas." />
+            </div>
+          ) : (
+            <ol className="mt-4 space-y-3.5 px-5">
+              {brands.breakdown.slice(0, 5).map((brand, index) => (
+                <li key={brand.brand}>
+                  <div className="mb-1.5 flex items-center justify-between gap-3 text-[13px]">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="tabular w-4 text-fg-subtle">{index + 1}</span>
+                      <span className="truncate text-fg">{brand.brand}</span>
+                    </span>
+                    <span className="tabular shrink-0 text-fg-muted">
+                      {formatNumber(brand.value)} <span className="text-fg-subtle">· {brand.percentage}%</span>
+                    </span>
+                  </div>
+                  <div className="ml-6 h-1.5 overflow-hidden rounded-full bg-elevated">
+                    <div
+                      className="h-full rounded-full bg-accent transition-[width] duration-500"
+                      style={{ width: `${maxBrand > 0 ? (brand.value / maxBrand) * 100 : 0}%` }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+
+        <Card className="pb-5">
+          <CardHeader title="Resumo da operação" description="Totais acumulados" icon={ClipboardList} />
+          <dl className="mt-3 divide-y divide-line px-5">
+            {[
+              ['Modelos cadastrados', formatNumber(summary.totalProducts)],
+              ['Unidades cadastradas', formatNumber(summary.totalUnits)],
+              ['Vendas concluídas', formatNumber(allTime.count)],
+              ['Ticket médio', allTime.count > 0 ? formatCurrency(allTime.gross / allTime.count) : '—'],
+              ['Líquido total', formatCurrency(allTime.net)],
+              ['A receber', formatCurrency(allTime.receivable)],
+            ].map(([label, value]) => (
+              <div key={label} className="flex items-center justify-between py-2.5 text-[13px]">
+                <dt className="text-fg-muted">{label}</dt>
+                <dd className="tabular font-semibold text-fg">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
       </div>
-    </motion.div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="pb-5">
+          <CardHeader title="Mercado Livre" description="Status da integração" icon={Store} />
+          <div className="mt-4 space-y-4 px-5">
+            {!mlStatus ? (
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-3 w-48" />
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <Badge tone={mlStatus.connected ? 'success' : mlStatus.configured ? 'warning' : 'neutral'}>
+                    {mlStatus.connected
+                      ? 'Conectada'
+                      : mlStatus.configured
+                        ? 'Aguardando conexão'
+                        : 'Não configurada'}
+                  </Badge>
+                  {mlStatus.connected && mlStatus.account?.nickname ? (
+                    <span className="truncate text-xs text-fg-muted">{mlStatus.account.nickname}</span>
+                  ) : null}
+                </div>
+                {mlStatus.connected ? (
+                  <dl className="space-y-2 text-[13px]">
+                    <div className="flex justify-between">
+                      <dt className="text-fg-muted">Anúncios sincronizados</dt>
+                      <dd className="tabular font-semibold text-fg">{formatNumber(mlStatus.listings?.total)}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt className="text-fg-muted">Vinculados ao estoque</dt>
+                      <dd className="tabular font-semibold text-fg">{formatNumber(mlStatus.listings?.linked)}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt className="text-fg-muted">Última sincronização</dt>
+                      <dd className="text-fg">{formatRelativeTime(mlStatus.account?.lastSyncAt)}</dd>
+                    </div>
+                  </dl>
+                ) : (
+                  <p className="text-xs leading-relaxed text-fg-subtle">
+                    {mlStatus.configured
+                      ? 'Conecte a conta do Mercado Livre para identificar anúncios, vendas e devoluções.'
+                      : 'Defina as credenciais da aplicação no servidor para habilitar a integração.'}
+                  </p>
+                )}
+                <Button className="w-full" onClick={() => onNavigate('mercadolivre')}>
+                  {mlStatus.connected ? 'Abrir integração' : 'Configurar integração'}
+                </Button>
+              </>
+            )}
+          </div>
+        </Card>
+
+        <Card className="pb-2 lg:col-span-2">
+          <CardHeader
+            title="Últimas movimentações"
+            description="Vendas, devoluções e unidades cadastradas recentemente"
+            icon={ClipboardList}
+          />
+          {movements.length === 0 ? (
+            <div className="px-5 pb-3 pt-4">
+              <EmptyState title="Nenhuma movimentação" description="Cadastre unidades ou registre vendas." />
+            </div>
+          ) : (
+            <ul className="mt-3 divide-y divide-line">
+              {movements.map((event) => (
+                <li key={event.id} className="flex items-center gap-3 px-5 py-3">
+                  <MovementIcon type={event.type} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-medium text-fg">{event.title}</p>
+                    <p className="truncate text-xs text-fg-subtle">
+                      {event.type === 'sale' ? 'Venda' : event.type === 'return' ? 'Devolução' : 'Entrada no estoque'}
+                      {event.detail ? ` · ${event.detail}` : ''}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    {event.type === 'return' ? (
+                      <Badge tone={getReturnStatusTone(event.status)}>{getReturnStatusLabel(event.status)}</Badge>
+                    ) : event.value ? (
+                      <p className="tabular text-[13px] font-semibold text-fg">{formatCurrency(event.value)}</p>
+                    ) : null}
+                    <p className="mt-0.5 text-[11px] text-fg-subtle">{formatDate(event.date)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="px-5 pb-3 pt-1">
+            <button
+              type="button"
+              onClick={() => onNavigate('sales')}
+              className="inline-flex h-9 items-center gap-1 text-xs font-medium text-fg-muted hover:text-fg"
+            >
+              Ver histórico de vendas
+              <ChevronRight size={14} aria-hidden="true" />
+            </button>
+          </div>
+        </Card>
+      </div>
+    </div>
   );
 }

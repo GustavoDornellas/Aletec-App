@@ -216,3 +216,95 @@ export function mapCsvRowToPayload(entry) {
     },
   };
 }
+
+/* ---------------------------------------------------------------------------
+ * Exportacoes de vendas e devolucoes (Relatorios)
+ * ------------------------------------------------------------------------- */
+
+function formatCsvMoney(value) {
+  return Number(value || 0).toFixed(2).replace('.', ',');
+}
+
+function joinCsv(header, rows) {
+  return [header.join(';'), ...rows.map((row) => row.map((value) => escapeCsvValue(value)).join(';'))].join('\r\n');
+}
+
+export function buildSalesCsv(sales, returnBySaleId = new Map()) {
+  const header = [
+    'Data da venda',
+    'Marca',
+    'Modelo (PN)',
+    'Codigo da placa',
+    'Valor bruto (R$)',
+    'Valor liquido (R$)',
+    'Previsao de recebimento',
+    'Data de recebimento',
+    'Origem',
+    'Devolucao',
+    'Observacao',
+  ];
+
+  const rows = sales.map((sale) => [
+    sale.saleDate || '',
+    sale.product?.brand || '',
+    sale.product?.pn || '',
+    sale.unit?.sn || '',
+    formatCsvMoney(sale.soldValue),
+    formatCsvMoney(sale.netValue),
+    sale.expectedReceiptDate || '',
+    sale.receiptDate || '',
+    sale.origin === 'mercadolivre' ? 'Mercado Livre' : 'Manual',
+    returnBySaleId.get(sale.id)?.status || '',
+    sale.note || '',
+  ]);
+
+  return joinCsv(header, rows);
+}
+
+export function buildReturnsCsv(returns, saleById = new Map()) {
+  const header = [
+    'Data da devolucao',
+    'Situacao',
+    'Marca',
+    'Modelo (PN)',
+    'Codigo da placa',
+    'Data da venda',
+    'Valor da venda (R$)',
+    'Motivo',
+    'Teve custo',
+    'Prejuizo (R$)',
+    'Observacao',
+  ];
+
+  const rows = returns.map((item) => {
+    const sale = saleById.get(item.saleId);
+
+    return [
+      item.returnDate || '',
+      item.status,
+      sale?.product?.brand || '',
+      sale?.product?.pn || '',
+      sale?.unit?.sn || '',
+      sale?.saleDate || '',
+      formatCsvMoney(sale?.soldValue),
+      item.reason || '',
+      item.hadCost ? 'Sim' : 'Nao',
+      formatCsvMoney(item.lossValue),
+      item.note || '',
+    ];
+  });
+
+  return joinCsv(header, rows);
+}
+
+export function downloadCsv(content, filename) {
+  const blob = new Blob([`\uFEFF${content}`], { type: 'text/csv;charset=utf-8;' });
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.URL.revokeObjectURL(url);
+}

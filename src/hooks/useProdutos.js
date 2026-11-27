@@ -15,7 +15,16 @@ import {
   replaceProdutoBrand,
   updateProduto,
 } from '@/services/produtoService';
-import { listReturns, listSales } from '@/services/saleService';
+import {
+  confirmSaleReceipt,
+  createReturn,
+  createSale,
+  deleteSale,
+  listReturns,
+  listSales,
+  updateReturn,
+  updateSale,
+} from '@/services/saleService';
 import {
   createUnidade,
   deleteUnidade,
@@ -38,6 +47,7 @@ export function useProdutos() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [lastLoadedAt, setLastLoadedAt] = useState(null);
 
   function buildInventoryData(productsResponse, unitsResponse, salesResponse, returnsResponse) {
     const nextUnitsByProduct = buildUnitsByProduct(unitsResponse.data);
@@ -88,6 +98,7 @@ export function useProdutos() {
     setUnitsByProduct(inventoryData.unitsByProduct);
     setSales(inventoryData.sales);
     setReturns(inventoryData.returns);
+    setLastLoadedAt(new Date().toISOString());
   }, [syncBrandCatalog]);
 
   async function loadInventory(options = {}) {
@@ -345,6 +356,35 @@ export function useProdutos() {
     };
   }
 
+  async function runAndReload(action) {
+    const response = await action();
+
+    if (!response.success) {
+      return response;
+    }
+
+    await loadInventory({ keepScreen: true });
+    return response;
+  }
+
+  function saveSale(sale) {
+    return runAndReload(() => (sale.id ? updateSale(sale.id, sale) : createSale(sale)));
+  }
+
+  function markSaleReceived(saleId, receiptDate) {
+    return runAndReload(() => confirmSaleReceipt(saleId, receiptDate));
+  }
+
+  function removeSale(saleId) {
+    return runAndReload(() => deleteSale(saleId));
+  }
+
+  function saveReturn(returnRecord) {
+    return runAndReload(() =>
+      returnRecord.id ? updateReturn(returnRecord.id, returnRecord) : createReturn(returnRecord)
+    );
+  }
+
   const summary = useMemo(
     () => createInventorySummary(products, sales, returns),
     [products, returns, sales]
@@ -360,6 +400,7 @@ export function useProdutos() {
     error,
     loading,
     refreshing,
+    lastLoadedAt,
     loadInventory,
     saveProduct,
     removeProduct,
@@ -372,5 +413,9 @@ export function useProdutos() {
     changeUnitSerial,
     removeUnit,
     importRows,
+    saveSale,
+    markSaleReceived,
+    removeSale,
+    saveReturn,
   };
 }

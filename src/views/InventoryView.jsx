@@ -1,21 +1,23 @@
 'use client';
 
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Banknote, Boxes, Package, ShoppingCart } from 'lucide-react';
-import { buildInventoryCsv, parseCsvContent } from '@/utils/csv';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { Download, Plus, Upload } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ImagePreviewModal } from '@/components/ImagePreviewModal';
+import { InventoryFilters } from '@/components/InventoryFilters';
+import { InventoryList } from '@/components/InventoryList';
+import { ProductModal } from '@/components/ProductModal';
+import { UnitModal } from '@/components/UnitModal';
+import { Button } from '@/components/ui/Button';
+import { Card, PageHeader } from '@/components/ui/Card';
+import { buildInventoryCsv, downloadCsv, parseCsvContent } from '@/utils/csv';
+import { formatCurrency, formatNumber } from '@/utils/format';
 import {
   createInventorySummary,
   filterProducts,
   filterUnitsByStatus,
 } from '@/utils/inventory';
 import { UNIT_STATUS_ALL } from '@/utils/produtoConstants';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { FeedbackAlert } from '@/components/FeedbackAlert';
-import { ImagePreviewModal } from '@/components/ImagePreviewModal';
-import { InventoryFilters } from '@/components/InventoryFilters';
-import { InventoryList } from '@/components/InventoryList';
-import { ProductModal } from '@/components/ProductModal';
-import { UnitModal } from '@/components/UnitModal';
 
 export function InventoryView({
   brands = [],
@@ -23,19 +25,19 @@ export function InventoryView({
   returns = [],
   sales = [],
   unitsByProduct = {},
-  inventoryError = '',
   refreshing = false,
-  onImportRows = async () => ({ success: false, error: { message: 'Importa\u00e7\u00e3o indispon\u00edvel.' } }),
-  onRemoveProduct = async () => ({ success: false, error: { message: 'Remo\u00e7\u00e3o indispon\u00edvel.' } }),
-  onRenameBrand = async () => ({ success: false, error: { message: 'Atualiza\u00e7\u00e3o indispon\u00edvel.' } }),
-  onReplaceBrand = async () => ({ success: false, error: { message: 'Atualiza\u00e7\u00e3o indispon\u00edvel.' } }),
-  onRemoveUnit = async () => ({ success: false, error: { message: 'Remo\u00e7\u00e3o indispon\u00edvel.' } }),
-  onSaveProduct = async () => ({ success: false, error: { message: 'Salvamento indisponivel.' } }),
-  onSaveUnit = async () => ({ success: false, error: { message: 'Salvamento indisponivel.' } }),
+  onFeedback,
+  onImportRows = async () => ({ success: false, error: { message: 'Importação indisponível.' } }),
+  onRemoveProduct = async () => ({ success: false, error: { message: 'Remoção indisponível.' } }),
+  onRenameBrand = async () => ({ success: false, error: { message: 'Atualização indisponível.' } }),
+  onReplaceBrand = async () => ({ success: false, error: { message: 'Atualização indisponível.' } }),
+  onRemoveUnit = async () => ({ success: false, error: { message: 'Remoção indisponível.' } }),
+  onSaveProduct = async () => ({ success: false, error: { message: 'Salvamento indisponível.' } }),
+  onSaveUnit = async () => ({ success: false, error: { message: 'Salvamento indisponível.' } }),
+  onSellUnit,
 }) {
   const importInputRef = useRef(null);
   const [expandedId, setExpandedId] = useState(null);
-  const [feedback, setFeedback] = useState(null);
   const [isImporting, setIsImporting] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('Todas');
@@ -46,23 +48,10 @@ export function InventoryView({
   const [isUnitModalOpen, setIsUnitModalOpen] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
+  const [unitDeleteTarget, setUnitDeleteTarget] = useState(null);
   const [deletingProductId, setDeletingProductId] = useState(null);
   const [deletingUnitId, setDeletingUnitId] = useState(null);
   const deferredSearchTerm = useDeferredValue(searchTerm);
-
-  useEffect(() => {
-    if (!feedback) {
-      return undefined;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      setFeedback(null);
-    }, 4000);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
-  }, [feedback]);
 
   const filteredProducts = useMemo(() => {
     return filterProducts(products, unitsByProduct, {
@@ -77,37 +66,33 @@ export function InventoryView({
     [products, returns, sales]
   );
 
-  function showFeedback(nextFeedback) {
-    setFeedback(nextFeedback);
+  function notify(nextFeedback) {
+    onFeedback?.(nextFeedback);
   }
 
   function getVisibleUnits(productId) {
-    return filterUnitsByStatus(unitsByProduct, productId, statusFilter);
+    return filterUnitsByStatus(unitsByProduct, productId, statusFilter, deferredSearchTerm);
+  }
+
+  function hasUnitSearchMatch(productId) {
+    const query = deferredSearchTerm.trim().toLowerCase();
+
+    if (!query) {
+      return false;
+    }
+
+    const units = unitsByProduct[productId] || [];
+    return units.some(
+      (unit) =>
+        String(unit.sn || '').toLowerCase().includes(query) ||
+        String(unit.box || '').toLowerCase().includes(query)
+    );
   }
 
   function handleExportCsv() {
     const csvContent = buildInventoryCsv(products, unitsByProduct);
-    const blob = new Blob([`\uFEFF${csvContent}`], {
-      type: 'text/csv;charset=utf-8;',
-    });
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
-
-    link.href = url;
-    link.download = `inventario-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.URL.revokeObjectURL(url);
-
-    showFeedback({
-      type: 'success',
-      message: 'CSV exportado com sucesso.',
-    });
-  }
-
-  function handleImportButtonClick() {
-    importInputRef.current?.click();
+    downloadCsv(csvContent, `estoque-aletec-${new Date().toISOString().slice(0, 10)}.csv`);
+    notify({ type: 'success', message: 'CSV de estoque exportado com sucesso.' });
   }
 
   async function handleImportCsv(event) {
@@ -125,29 +110,25 @@ export function InventoryView({
       const response = await onImportRows(rows, products, unitsByProduct);
 
       if (!response.success) {
-        showFeedback({
-          type: 'error',
-          message: response.error.message,
-        });
+        notify({ type: 'error', message: response.error.message });
         setIsImporting(false);
         event.target.value = '';
         return;
       }
 
-      showFeedback({
+      notify({
         type: 'success',
         message:
-          `${response.data.importedProducts} produto(s) criado(s), ` +
+          `${response.data.importedProducts} modelo(s) criado(s), ` +
           `${response.data.importedUnits} unidade(s) importada(s)` +
           (response.data.skippedUnits > 0
-            ? ` e ${response.data.skippedUnits} unidade(s) ignorada(s) por duplicidade.`
+            ? ` e ${response.data.skippedUnits} ignorada(s) por duplicidade.`
             : '.'),
       });
     } catch (error) {
-      showFeedback({
+      notify({
         type: 'error',
-        message:
-          error instanceof Error ? error.message : 'N\u00e3o foi poss\u00edvel importar o CSV.',
+        message: error instanceof Error ? error.message : 'Não foi possível importar o CSV.',
       });
     }
 
@@ -164,131 +145,64 @@ export function InventoryView({
     const response = await onRemoveProduct(deleteConfirmId);
 
     if (!response.success) {
-      showFeedback({
-        type: 'error',
-        message: response.error.message,
-      });
+      notify({ type: 'error', message: response.error.message });
       setDeletingProductId(null);
       return;
     }
 
-    showFeedback({
-      type: 'success',
-      message: response.message,
-    });
+    notify({ type: 'success', message: response.message });
     setDeleteConfirmId(null);
     setDeletingProductId(null);
   }
 
-  async function handleDeleteUnit(unit) {
-    setDeletingUnitId(unit.id);
-    const response = await onRemoveUnit(unit.id);
+  async function handleConfirmDeleteUnit() {
+    if (!unitDeleteTarget) {
+      return;
+    }
+
+    setDeletingUnitId(unitDeleteTarget.id);
+    const response = await onRemoveUnit(unitDeleteTarget.id);
 
     if (!response.success) {
-      showFeedback({
-        type: 'error',
-        message: response.error.message,
-      });
+      notify({ type: 'error', message: response.error.message });
       setDeletingUnitId(null);
       return;
     }
 
-    showFeedback({
-      type: 'success',
-      message: response.message,
-    });
+    notify({ type: 'success', message: response.message });
+    setUnitDeleteTarget(null);
     setDeletingUnitId(null);
   }
 
   return (
-    <div className="space-y-6 p-4 md:p-8">
-      <FeedbackAlert
-        feedback={feedback || (inventoryError ? { type: 'error', message: inventoryError } : null)}
-      />
-
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-3 2xl:grid-cols-6">
-        {[
-          {
-            label: 'Total de unidades',
-            value: inventorySummary.totalUnits.toLocaleString('pt-BR'),
-            sub: `${inventorySummary.totalProducts} modelos cadastrados`,
-            icon: Boxes,
-          },
-          {
-            label: 'Em estoque',
-            value: inventorySummary.inStockUnits.toLocaleString('pt-BR'),
-            sub: 'Aguardando an\u00fancio',
-            icon: Package,
-          },
-          {
-            label: 'Anunciadas',
-            value: inventorySummary.availableUnits.toLocaleString('pt-BR'),
-            sub: 'Placas anunciadas',
-            icon: ShoppingCart,
-          },
-          {
-            label: 'Vendidas',
-            value: inventorySummary.soldUnits.toLocaleString('pt-BR'),
-            sub: 'Sa\u00edda registrada',
-            icon: Banknote,
-          },
-          {
-            label: 'Valor em estoque',
-            value: `R$ ${inventorySummary.inventoryValue.toLocaleString('pt-BR', {
-              minimumFractionDigits: 2,
-            })}`,
-            sub: 'Apenas placas em estoque',
-            icon: Banknote,
-          },
-          {
-            label: 'Valor das placas anunciadas',
-            value: `R$ ${inventorySummary.announcedValue.toLocaleString('pt-BR', {
-              minimumFractionDigits: 2,
-            })}`,
-            sub: 'Somente placas anunciadas',
-            icon: Package,
-          },
-        ].map((card) => (
-          <div
-            key={card.label}
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#45413c] dark:bg-[#34322f]"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500 dark:text-blue-200/80">
-                  {card.label}
-                </p>
-                <p className="mt-2 text-xl font-black tracking-tight text-slate-900 dark:text-blue-50 md:text-2xl">
-                  {card.value}
-                </p>
-                <p className="mt-1 text-xs font-medium text-slate-500 dark:text-blue-200/70">
-                  {card.sub}
-                </p>
-              </div>
-
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <card.icon size={18} />
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <InventoryFilters
-        category={categoryFilter}
-        status={statusFilter}
-        searchTerm={searchTerm}
-        importing={isImporting}
-        refreshing={refreshing}
-        onCategoryChange={setCategoryFilter}
-        onStatusChange={setStatusFilter}
-        onSearchChange={setSearchTerm}
-        onCreateProduct={() => {
-          setSelectedProduct(null);
-          setIsProductModalOpen(true);
-        }}
-        onImportCsv={handleImportButtonClick}
-        onExportCsv={handleExportCsv}
+    <div className="space-y-6">
+      <PageHeader
+        title="Estoque"
+        description="Cadastro de placas, unidades individuais, número de série e localização física."
+        actions={
+          <>
+            <Button icon={Download} disabled={refreshing} onClick={handleExportCsv}>
+              Exportar CSV
+            </Button>
+            <Button
+              icon={Upload}
+              loading={isImporting}
+              onClick={() => importInputRef.current?.click()}
+            >
+              Importar CSV
+            </Button>
+            <Button
+              variant="primary"
+              icon={Plus}
+              onClick={() => {
+                setSelectedProduct(null);
+                setIsProductModalOpen(true);
+              }}
+            >
+              Nova placa
+            </Button>
+          </>
+        }
       />
 
       <input
@@ -299,8 +213,55 @@ export function InventoryView({
         className="hidden"
       />
 
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          {
+            label: 'Em estoque',
+            value: formatNumber(inventorySummary.inStockUnits),
+            sub: `${formatCurrency(inventorySummary.inventoryValue)} em tabela`,
+          },
+          {
+            label: 'Anunciadas',
+            value: formatNumber(inventorySummary.availableUnits),
+            sub: `${formatCurrency(inventorySummary.announcedValue)} anunciados`,
+          },
+          {
+            label: 'Vendidas',
+            value: formatNumber(inventorySummary.soldUnits),
+            sub: `${formatNumber(inventorySummary.returnedUnits || 0)} devolvida(s)`,
+          },
+          {
+            label: 'Total cadastrado',
+            value: formatNumber(inventorySummary.totalUnits),
+            sub: `${formatNumber(inventorySummary.totalProducts)} modelo(s) · ${formatNumber(inventorySummary.usedUnits || 0)} utilizada(s)`,
+          },
+        ].map((item) => (
+          <Card key={item.label} className="p-4">
+            <p className="text-xs font-medium text-fg-muted">{item.label}</p>
+            <p className="tabular mt-2 text-2xl font-semibold text-fg">{item.value}</p>
+            <p className="mt-1 text-xs text-fg-subtle">{item.sub}</p>
+          </Card>
+        ))}
+      </div>
+
+      <InventoryFilters
+        category={categoryFilter}
+        status={statusFilter}
+        searchTerm={searchTerm}
+        totalResults={filteredProducts.length}
+        onCategoryChange={setCategoryFilter}
+        onStatusChange={setStatusFilter}
+        onSearchChange={setSearchTerm}
+        onClearFilters={() => {
+          setSearchTerm('');
+          setCategoryFilter('Todas');
+          setStatusFilter(UNIT_STATUS_ALL);
+        }}
+      />
+
       <InventoryList
         expandedId={expandedId}
+        hasSearchMatch={hasUnitSearchMatch}
         deletingProductId={deletingProductId}
         deletingUnitId={deletingUnitId}
         filteredProducts={filteredProducts}
@@ -311,7 +272,7 @@ export function InventoryView({
           setIsUnitModalOpen(true);
         }}
         onDeleteProduct={setDeleteConfirmId}
-        onDeleteUnit={handleDeleteUnit}
+        onDeleteUnit={setUnitDeleteTarget}
         onEditProduct={(product) => {
           setSelectedProduct(product);
           setIsProductModalOpen(true);
@@ -321,6 +282,7 @@ export function InventoryView({
           setSelectedUnit(unit);
           setIsUnitModalOpen(true);
         }}
+        onSellUnit={onSellUnit}
         onPreviewImage={setPreviewImage}
         onToggleExpanded={(productId) =>
           setExpandedId((currentId) => (currentId === productId ? null : productId))
@@ -338,7 +300,7 @@ export function InventoryView({
           setSelectedProduct(null);
         }}
         onSave={onSaveProduct}
-        onFeedback={showFeedback}
+        onFeedback={notify}
       />
 
       <UnitModal
@@ -351,19 +313,33 @@ export function InventoryView({
           setSelectedUnit(null);
         }}
         onSave={onSaveUnit}
-        onFeedback={showFeedback}
+        onFeedback={notify}
       />
 
       <ImagePreviewModal image={previewImage} onClose={() => setPreviewImage(null)} />
 
       <ConfirmDialog
         isOpen={Boolean(deleteConfirmId)}
-        title="Excluir Produto?"
-        description="Esta a\u00e7\u00e3o n\u00e3o pode ser desfeita. Todas as unidades vinculadas tamb\u00e9m ser\u00e3o removidas."
-        confirmLabel="Excluir"
+        title="Excluir modelo de placa?"
+        description="Esta ação remove o modelo e todas as unidades vinculadas que não possuam venda registrada."
+        confirmLabel="Excluir modelo"
         isLoading={Boolean(deleteConfirmId && deletingProductId === deleteConfirmId)}
         onCancel={() => setDeleteConfirmId(null)}
         onConfirm={handleDeleteProduct}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(unitDeleteTarget)}
+        title="Excluir unidade física?"
+        description={
+          unitDeleteTarget
+            ? `A unidade SN ${unitDeleteTarget.sn} será removida permanentemente do estoque.`
+            : ''
+        }
+        confirmLabel="Excluir unidade"
+        isLoading={Boolean(unitDeleteTarget && deletingUnitId === unitDeleteTarget.id)}
+        onCancel={() => setUnitDeleteTarget(null)}
+        onConfirm={handleConfirmDeleteUnit}
       />
     </div>
   );

@@ -1,39 +1,23 @@
 'use client';
 
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo } from 'react';
 
 const ThemeContext = createContext(null);
 
+/**
+ * O Aletec adota o tema escuro como padrao obrigatorio.
+ * O provider continua existindo para manter a API `useTheme` usada pelo projeto,
+ * mas a classe `dark` e aplicada de forma fixa (tambem renderizada no servidor
+ * em app/layout.jsx para evitar flash claro na hidratacao).
+ */
 export function ThemeProvider({ children }) {
-  const storageKey = 'aletech-theme';
-  const [theme, setTheme] = useState(() => {
-    if (typeof window === 'undefined') {
-      return 'light';
-    }
-
-    const savedTheme = window.localStorage.getItem(storageKey);
-
-    if (savedTheme === 'light' || savedTheme === 'dark') {
-      return savedTheme;
-    }
-
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  });
-
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle('dark', theme === 'dark');
-    root.style.colorScheme = theme;
-    window.localStorage.setItem(storageKey, theme);
-  }, [storageKey, theme]);
+    root.classList.add('dark');
+    root.style.colorScheme = 'dark';
+  }, []);
 
-  const value = useMemo(
-    () => ({
-      theme,
-      toggleTheme: () => setTheme((current) => (current === 'dark' ? 'light' : 'dark')),
-    }),
-    [theme]
-  );
+  const value = useMemo(() => ({ theme: 'dark', toggleTheme: () => {} }), []);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

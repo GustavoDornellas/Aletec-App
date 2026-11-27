@@ -149,3 +149,57 @@ export function getLegacyDatabaseUnitStatus(status) {
 export function toDatabaseUnitStatus(status) {
   return normalizeUnitStatus(status);
 }
+
+const UNIT_STATUS_TONES = {
+  [UNIT_STATUS_IN_STOCK]: 'neutral',
+  [UNIT_STATUS_ANNOUNCED]: 'accent',
+  [UNIT_STATUS_USED]: 'warning',
+  [UNIT_STATUS_SOLD]: 'success',
+  [UNIT_STATUS_RETURNED]: 'danger',
+};
+
+/** Tom visual do badge de status (ver src/components/ui/Badge.jsx). */
+export function getUnitStatusTone(status) {
+  return UNIT_STATUS_TONES[normalizeUnitStatus(status)] || 'neutral';
+}
+
+/* ---------------------------------------------------------------------------
+ * Vendas e devolucoes
+ * ------------------------------------------------------------------------- */
+
+export const SALE_ORIGIN_MANUAL = 'manual';
+export const SALE_ORIGIN_MERCADO_LIVRE = 'mercadolivre';
+
+export const RETURN_STATUS_REQUESTED = 'requested';
+export const RETURN_STATUS_CONFIRMED = 'confirmed';
+export const RETURN_STATUS_CANCELED = 'canceled';
+
+export const RETURN_STATUS_OPTIONS = [
+  RETURN_STATUS_REQUESTED,
+  RETURN_STATUS_CONFIRMED,
+  RETURN_STATUS_CANCELED,
+];
+
+const RETURN_STATUS_LABELS = {
+  [RETURN_STATUS_REQUESTED]: 'Solicitada',
+  [RETURN_STATUS_CONFIRMED]: 'Confirmada',
+  [RETURN_STATUS_CANCELED]: 'Cancelada',
+};
+
+const RETURN_STATUS_TONES = {
+  [RETURN_STATUS_REQUESTED]: 'warning',
+  [RETURN_STATUS_CONFIRMED]: 'danger',
+  [RETURN_STATUS_CANCELED]: 'neutral',
+};
+
+export function normalizeReturnStatus(status) {
+  return RETURN_STATUS_OPTIONS.includes(status) ? status : RETURN_STATUS_CONFIRMED;
+}
+
+export function getReturnStatusLabel(status) {
+  return RETURN_STATUS_LABELS[normalizeReturnStatus(status)];
+}
+
+export function getReturnStatusTone(status) {
+  return RETURN_STATUS_TONES[normalizeReturnStatus(status)];
+}

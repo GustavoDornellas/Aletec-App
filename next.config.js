@@ -19,6 +19,18 @@ const nextConfig = {
         port: '',
         pathname: '/**',
       },
+      {
+        protocol: 'https',
+        hostname: 'http2.mlstatic.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'ml2.mlstatic.com',
+        port: '',
+        pathname: '/**',
+      },
     ],
   },
   output: 'standalone',

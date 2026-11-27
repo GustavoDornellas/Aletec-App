@@ -1,33 +1,23 @@
-# Controle de Inventário Aletec
+# Aletec App — Gestão Comercial e Controle de Estoque
 
-## Sobre o projeto
+Sistema web desenvolvido para centralizar a operação comercial e o controle físico de placas eletrônicas da Aletec, substituindo controles manuais por uma interface ágil, organizada e integrada à API oficial do Mercado Livre.
 
-Este projeto surgiu a partir de uma necessidade real.
+## Principais módulos
 
-No dia a dia, o controle de produtos era feito manualmente em caderno, o que tornava o processo mais lento, mais sujeito a erro e difícil de manter atualizado. A proposta desta aplicação é substituir esse fluxo manual por uma ferramenta digital simples, direta e confiável.
+- **Dashboard**: indicadores reais da operação (Estoque disponível, Vendas do mês, Saldo recebido e Devoluções), gráfico interativo de faturamento/unidades vendidas (`7d`, `30d`, `6m`, `12m`), estoque por status, marcas mais vendidas e últimas movimentações.
+- **Estoque**: cadastro de modelos (`Marca`, `PN`, `Categoria`, `Valor`) e unidades físicas individuais (`Número de série`, `Localização/Caixa`, `Foto` e `Status`: *Em estoque*, *Anunciada*, *Utilizada*, *Vendida* e *Devolvida*), com pesquisa unificada e importação/exportação CSV.
+- **Vendas**: histórico completo com valor bruto, valor líquido, previsão de recebimento, confirmação de recebimento e consulta por período.
+- **Devoluções**: acompanhamento diferenciado entre **solicitações em aberto** (`requested`) e **devoluções confirmadas** (`confirmed`), registro de custos/prejuízos e preservação total do histórico da venda original.
+- **Mercado Livre**: autenticação OAuth 2.0 com PKCE no backend, sincronização e vínculo de anúncios publicados (`MLB...`) com unidades ou modelos, webhook idempotente verificado na API oficial e reconciliação periódica.
+- **Relatórios**: fechamento financeiro por período, histórico mensal consolidado, giro por marca/categoria e exportação CSV dedicada.
 
-O objetivo não é criar um ERP ou um sistema empresarial complexo. A ideia é entregar uma solução prática para controle de estoque de placas e unidades, com boa usabilidade, clareza e manutenção fácil.
+## Stack tecnológica
 
-## Problema que o sistema resolve
-
-O sistema foi pensado para ajudar no controle de:
-
-- modelos de produto
-- unidades individuais
-- estoque anunciado
-- itens vendidos ou utilizados
-- vendas e devolucoes preservando historico
-- importação e exportação por CSV
-
-## Solução adotada
-
-A aplicação foi construída com Next.js no frontend e Supabase para autenticação e persistência. O código foi organizado para manter a simplicidade do projeto, mas com padrão profissional:
-
-- interface separada da lógica de dados
-- acesso ao banco centralizado em services
-- validação antes de gravar dados
-- feedback claro para sucesso, erro e carregamento
-
+- **Next.js 15** (App Router + Route Handlers para o backend seguro)
+- **React 19**
+- **Tailwind CSS 4** (tema escuro grafite/carvão padrão)
+- **Supabase** (PostgreSQL + Auth + Row Level Security)
+- **Motion** & **Lucide React**
 
 ## O que aprendi com o projeto
 
@@ -37,87 +27,28 @@ Durante o desenvolvimento, aprofundei meus conhecimentos em React e JavaScript e
 
 Utilizei IA como ferramenta de apoio durante o desenvolvimento, principalmente para pesquisar soluções, identificar problemas e revisar implementações. Isso me permitiu aprender na prática e entender melhor cada parte do projeto.
 
-
-## Stack
-
-- Next.js 15
-- React 19
-- JavaScript
-- Tailwind CSS 4
-- Supabase
-- Lucide React
-- Motion
-
-## Arquitetura
+## Estrutura do projeto
 
 ```text
 app/
-  layout.jsx
-  page.jsx
+  api/mercadolivre/    # Rotas server-side (OAuth, status, anuncios, webhook e reconciliacao)
+  globals.css          # Tokens do tema escuro e estilos base
+  layout.jsx           # Root layout com AuthProvider e ThemeProvider
+  page.jsx             # Entrada principal
 
 src/
-  components/
-  hooks/
-  services/
-  utils/
-  views/
+  components/          # FloatingNavbar, SalesChart, modais e primitivos de UI (ui/)
+  hooks/               # useProdutos (orquestracao de estoque, vendas e devolucoes)
+  lib/server/          # Clientes exclusivos de servidor (Supabase Admin, Mercado Livre OAuth/Sync)
+  services/            # Acesso padronizado ao Supabase e rotas internas
+  utils/               # Calculos reais, formatadores, CSV e validacoes
+  views/               # HomeView, InventoryView, SalesView, ReturnsView, MercadoLivreView, ReportsView
 
 supabase/
-  migrations/
+  migrations/          # Evolucao versionada do banco PostgreSQL e politicas RLS
 ```
 
-### Responsabilidade de cada pasta
-
-- `app/`: entrada de rotas e layout global
-- `src/views/`: composição das telas principais
-- `src/components/`: componentes reutilizáveis de interface
-- `src/hooks/`: lógica de estado e orquestração do inventário
-- `src/services/`: autenticação e acesso ao Supabase
-- `src/utils/`: validações, constantes, CSV e helpers
-- `supabase/migrations/`: histórico de evolução do banco
-
-## Regras de negocio principais
-
-- cada unidade possui um `id` proprio e pode ser alterada individualmente
-- os status de unidade sao normalizados como `in_stock`, `available`, `used`, `sold` e `returned`
-- cada venda pertence a uma unica unidade
-- uma devolucao pertence a uma unica venda e nao apaga o historico da venda
-- vendas devolvidas deixam de compor os totais financeiros de vendas concluidas
-
-## Funcionalidades
-
-- autenticação com Supabase
-- cadastro, edição e remoção de produtos
-- cadastro e remoção de unidades
-- atualização de status das unidades
-- dashboard com visão geral do estoque, vendas concluidas e recebimentos
-- leitura de vendas e devolucoes registradas no Supabase
-- importação e exportação CSV
-- validação antes de persistir dados
-- feedback visual de carregamento, sucesso, erro e vazio
-
-## Qualidade de código aplicada
-
-- service layer centralizada
-- respostas padronizadas de sucesso e erro
-- separação clara entre UI, estado e persistência
-- validações explícitas para produto e unidade
-- limpeza de código legado e arquivos obsoletos
-- configuração segura de ambiente
-- estrutura preparada para crescer sem ficar complexa
-
-## Variáveis de ambiente
-
-Use o arquivo `.env.example` como referência:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
-```
-
-Crie um `.env.local` apenas no ambiente local e não o envie para o repositório.
-
-## Como rodar o projeto
+## Configuração local
 
 ### 1. Instalar dependências
 
@@ -125,53 +56,40 @@ Crie um `.env.local` apenas no ambiente local e não o envie para o repositório
 npm install
 ```
 
-### 2. Configurar variáveis de ambiente
+### 2. Variáveis de ambiente
 
-Crie o arquivo `.env.local` com as credenciais do seu projeto Supabase.
+Copie `.env.example` para `.env.local` e preencha:
 
-### 3. Rodar em desenvolvimento
+```env
+# Cliente / Publicas
+NEXT_PUBLIC_SUPABASE_URL="https://seu-projeto.supabase.co"
+NEXT_PUBLIC_SUPABASE_ANON_KEY="sua-anon-key"
+
+# Exclusivas de Backend (NUNCA exponha com NEXT_PUBLIC_)
+SUPABASE_SERVICE_ROLE_KEY="sua-service-role-key"
+ML_APP_ID="app-id-do-devcenter"
+ML_CLIENT_SECRET="client-secret-do-devcenter"
+ML_REDIRECT_URI="http://localhost:3000/api/mercadolivre/oauth/callback"
+ML_WEBHOOK_SECRET=""
+CRON_SECRET=""
+```
+
+### 3. Banco de dados (Supabase)
+
+Aplique as migrations da pasta `supabase/migrations/` em ordem cronológica no projeto Supabase, incluindo:
+
+1. `20261126200000_evolve_sales_and_returns.sql` (previsão de recebimento, origem da venda e status de devolução solicitada vs. confirmada)
+2. `20261126201500_harden_rls_policies.sql` (políticas RLS restritas a `authenticated`)
+3. `20261126203000_mercadolivre_integration.sql` (`ml_accounts`, `ml_listings` e `ml_webhook_events`)
+
+### 4. Comandos de desenvolvimento e validação
 
 ```bash
-npm run dev
+npm run dev     # Servidor de desenvolvimento
+npm run lint    # Verificacao estatica ESLint
+npm run build   # Build de producao Next.js
 ```
-
-### 4. Rodar lint
-
-```bash
-npm run lint
-```
-
-### 5. Gerar build de produção
-
-```bash
-npm run build
-npm run start
-```
-
-## Banco de dados
-
-As migrações SQL ficam em:
-
-```text
-supabase/migrations
-```
-
-Elas devem ser aplicadas no projeto Supabase antes de usar a aplicação em um ambiente novo.
-
-## Segurança dentro do escopo do projeto
-
-Foram aplicadas melhorias leves, mas reais, para o escopo da aplicação:
-
-- validação de payload antes de gravar no banco
-- acesso ao banco centralizado
-- ausência de segredos versionados
-- mensagens de erro amigáveis na interface
-- estrutura preparada para funcionar bem com políticas RLS do Supabase
-
-## Autor
-
-Gustavo Dornellas
 
 ## Licença
 
-Projeto privado. Todos os direitos reservados.
+Projeto privado — Gustavo Dornellas. Todos os direitos reservados.

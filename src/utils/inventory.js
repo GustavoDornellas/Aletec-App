@@ -7,7 +7,9 @@ import {
   UNIT_STATUS_ANNOUNCED,
   UNIT_STATUS_SOLD,
   UNIT_STATUS_RETURNED,
+  UNIT_STATUS_USED,
 } from '@/utils/produtoConstants';
+import { getCompletedSales, summarizeSalesFinancials } from '@/utils/analytics';
 
 function normalizeBoxLabel(box) {
   return String(box ?? '').trim();
@@ -23,6 +25,14 @@ function buildProductBoxSummary(boxes) {
   }
 
   return `${boxes.slice(0, 2).join(', ')} +${boxes.length - 2}`;
+}
+
+function normalizeSearch(value) {
+  return String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 }
 
 export function buildUnitsByProduct(units) {
@@ -45,23 +55,28 @@ function getProductMetrics(productUnits) {
   return productUnits.reduce(
     (totals, unit) => {
       const quantity = unit.quantity || 1;
+      const status = normalizeUnitStatus(unit.status);
       const normalizedBox = normalizeBoxLabel(unit.box);
 
       totals.total += quantity;
 
-      if (normalizeUnitStatus(unit.status) === UNIT_STATUS_IN_STOCK) {
+      if (status === UNIT_STATUS_IN_STOCK) {
         totals.inStock += quantity;
       }
 
-      if (normalizeUnitStatus(unit.status) === UNIT_STATUS_ANNOUNCED) {
+      if (status === UNIT_STATUS_ANNOUNCED) {
         totals.available += quantity;
       }
 
-      if (normalizeUnitStatus(unit.status) === UNIT_STATUS_SOLD) {
+      if (status === UNIT_STATUS_SOLD) {
         totals.sold += quantity;
       }
 
-      if (normalizeUnitStatus(unit.status) === UNIT_STATUS_RETURNED) {
+      if (status === UNIT_STATUS_USED) {
+        totals.used += quantity;
+      }
+
+      if (status === UNIT_STATUS_RETURNED) {
         totals.returned += quantity;
       }
 
@@ -71,74 +86,7 @@ function getProductMetrics(productUnits) {
 
       return totals;
     },
-    { total: 0, inStock: 0, available: 0, sold: 0, returned: 0, boxes: new Set() }
-  );
-}
-
-function getReturnSaleIds(returns) {
-  return new Set(
-    (Array.isArray(returns) ? returns : [])
-      .map((returnRecord) => returnRecord.saleId)
-      .filter(Boolean)
-  );
-}
-
-function getCompletedSales(sales, returns) {
-  const returnedSaleIds = getReturnSaleIds(returns);
-
-  return (Array.isArray(sales) ? sales : []).filter((sale) => {
-    return sale?.id && !returnedSaleIds.has(sale.id);
-  });
-}
-
-function parseDateOnly(date) {
-  if (!date) {
-    return null;
-  }
-
-  const parsedDate = new Date(`${date}T00:00:00`);
-  return Number.isNaN(parsedDate.getTime()) ? null : parsedDate;
-}
-
-function isSameMonth(date, referenceDate) {
-  return (
-    date &&
-    date.getFullYear() === referenceDate.getFullYear() &&
-    date.getMonth() === referenceDate.getMonth()
-  );
-}
-
-function createSalesSummary(sales, returns, referenceDate = new Date()) {
-  const completedSales = getCompletedSales(sales, returns);
-  const today = new Date(
-    referenceDate.getFullYear(),
-    referenceDate.getMonth(),
-    referenceDate.getDate()
-  );
-
-  return completedSales.reduce(
-    (totals, sale) => {
-      const soldValue = Number(sale.soldValue || 0);
-      const netValue = Number(sale.netValue || 0);
-      const receiptDate = parseDateOnly(sale.receiptDate);
-
-      totals.soldValue += Number.isFinite(soldValue) ? soldValue : 0;
-
-      if (receiptDate && isSameMonth(receiptDate, today)) {
-        totals.receivedThisMonth += Number.isFinite(netValue) ? netValue : 0;
-      }
-
-      if (!receiptDate || receiptDate > today) {
-        totals.futureEarnings += Number.isFinite(netValue) ? netValue : 0;
-      }
-
-      return totals;
-    },
-    {
-      soldValue: 0,
-      futureEarnings: 0,
-      receivedThisMonth: 0,
-    }
+    { total: 0, inStock: 0, available: 0, sold: 0, used: 0, returned: 0, boxes: new Set() }
   );
 }
 
@@ -156,6 +104,7 @@ export function enrichProducts(products, unitsByProduct) {
       inStock: metrics.inStock,
       available: metrics.available,
       sold: metrics.sold,
+      used: metrics.used,
       returned: metrics.returned,
       boxes,
       boxSummary: buildProductBoxSummary(boxes),
@@ -164,14 +113,7 @@ export function enrichProducts(products, unitsByProduct) {
 }
 
 export function createInventorySummary(products, sales = [], returns = []) {
-  const totalUnits = products.reduce((total, product) => total + (product.total || 0), 0);
-  const inStockUnits = products.reduce((total, product) => total + (product.inStock || 0), 0);
-  const availableUnits = products.reduce(
-    (total, product) => total + (product.available || 0),
-    0
-  );
-  const soldUnits = products.reduce((total, product) => total + (product.sold || 0), 0);
-  const returnedUnits = products.reduce((total, product) => total + (product.returned || 0), 0);
+  const sum = (key) => products.reduce((total, product) => total + (product[key] || 0), 0);
   const inventoryValue = products.reduce(
     (total, product) => total + (product.inStock || 0) * (product.price || 0),
     0
@@ -180,20 +122,21 @@ export function createInventorySummary(products, sales = [], returns = []) {
     (total, product) => total + (product.available || 0) * (product.price || 0),
     0
   );
-  const salesSummary = createSalesSummary(sales, returns);
+  const financials = summarizeSalesFinancials(sales, returns);
 
   return {
     totalProducts: products.length,
-    totalUnits,
-    inStockUnits,
-    availableUnits,
-    soldUnits,
-    returnedUnits,
+    totalUnits: sum('total'),
+    inStockUnits: sum('inStock'),
+    availableUnits: sum('available'),
+    soldUnits: sum('sold'),
+    usedUnits: sum('used'),
+    returnedUnits: sum('returned'),
     inventoryValue,
     announcedValue,
-    soldValue: salesSummary.soldValue,
-    futureEarnings: salesSummary.futureEarnings,
-    receivedThisMonth: salesSummary.receivedThisMonth,
+    soldValue: financials.gross,
+    futureEarnings: financials.receivable,
+    receivedThisMonth: financials.receivedThisMonth,
     categories: PRODUCT_CATEGORIES.map((category) => ({
       label: category,
       value: products.filter((product) => product.category === category).length,
@@ -203,101 +146,58 @@ export function createInventorySummary(products, sales = [], returns = []) {
 
 export function createSoldBrandBreakdown(products, sales = [], returns = []) {
   const completedSales = getCompletedSales(sales, returns);
+  const soldByBrand = {};
 
   if (completedSales.length > 0) {
-    const soldByBrand = completedSales.reduce((accumulator, sale) => {
+    completedSales.forEach((sale) => {
       const brand = String(sale.product?.brand || sale.product?.name || 'Sem marca').trim() || 'Sem marca';
+      soldByBrand[brand] = (soldByBrand[brand] || 0) + 1;
+    });
+  } else {
+    // Fallback para bases sem registros em `sales`: usa o status das unidades.
+    (Array.isArray(products) ? products : []).forEach((product) => {
+      const soldUnits = Number(product?.sold || 0);
 
-      if (!accumulator[brand]) {
-        accumulator[brand] = 0;
+      if (!Number.isFinite(soldUnits) || soldUnits <= 0) {
+        return;
       }
 
-      accumulator[brand] += 1;
-      return accumulator;
-    }, {});
-
-    return buildSoldBrandBreakdown(soldByBrand);
+      const brand = String(product.brand || product.name || 'Sem marca').trim() || 'Sem marca';
+      soldByBrand[brand] = (soldByBrand[brand] || 0) + soldUnits;
+    });
   }
 
-  const safeProducts = Array.isArray(products) ? products : [];
-
-  const soldByBrand = safeProducts.reduce((accumulator, product) => {
-    if (!product || typeof product !== 'object') {
-      return accumulator;
-    }
-
-    const soldUnits = Number(product.sold || 0);
-    const brand = String(product.brand || product.name || 'Sem marca').trim() || 'Sem marca';
-
-    if (!Number.isFinite(soldUnits) || soldUnits <= 0) {
-      return accumulator;
-    }
-
-    if (!accumulator[brand]) {
-      accumulator[brand] = 0;
-    }
-
-    accumulator[brand] += soldUnits;
-    return accumulator;
-  }, {});
-
-  return buildSoldBrandBreakdown(soldByBrand);
-}
-
-function buildSoldBrandBreakdown(soldByBrand) {
   const totalSold = Object.values(soldByBrand).reduce((total, value) => total + value, 0);
-
   const breakdown = Object.entries(soldByBrand)
     .map(([brand, value]) => ({
       brand,
       value,
-      percentage: totalSold > 0 ? (value / totalSold) * 100 : 0,
+      percentage: totalSold > 0 ? Math.round((value / totalSold) * 100) : 0,
     }))
-    .sort((firstBrand, secondBrand) => {
-      if (secondBrand.value !== firstBrand.value) {
-        return secondBrand.value - firstBrand.value;
-      }
+    .sort((first, second) => second.value - first.value || first.brand.localeCompare(second.brand, 'pt-BR'));
 
-      return firstBrand.brand.localeCompare(secondBrand.brand, 'pt-BR');
-    });
-
-  const breakdownWithRoundedPercentage = breakdown.map((brand, index) => {
-    if (index === breakdown.length - 1) {
-      const allocatedPercentage = breakdown
-        .slice(0, index)
-        .reduce((total, item) => total + Math.round(item.percentage), 0);
-
-      return {
-        ...brand,
-        percentage: Math.max(0, 100 - allocatedPercentage),
-      };
-    }
-
-    return {
-      ...brand,
-      percentage: Math.round(brand.percentage),
-    };
-  });
-
-  return {
-    totalSold,
-    breakdown: breakdownWithRoundedPercentage,
-  };
+  return { totalSold, breakdown };
 }
 
+function unitMatchesSearch(unit, normalizedSearch) {
+  return (
+    normalizeSearch(unit.sn).includes(normalizedSearch) ||
+    normalizeSearch(unit.box).includes(normalizedSearch)
+  );
+}
+
+/** Pesquisa por marca, modelo (PN), numero de serie e caixa/localizacao. */
 export function filterProducts(products, unitsByProduct, filters) {
-  const normalizedSearch = filters.searchTerm.trim().toLowerCase();
+  const normalizedSearch = normalizeSearch(filters.searchTerm);
 
   return products.filter((product) => {
-    const matchesCategory =
-      filters.category === 'Todas' || product.category === filters.category;
-
+    const productUnits = unitsByProduct[product.id] || [];
+    const matchesCategory = filters.category === 'Todas' || product.category === filters.category;
     const matchesSearch =
       !normalizedSearch ||
-      product.name.toLowerCase().includes(normalizedSearch) ||
-      product.pn.toLowerCase().includes(normalizedSearch);
-
-    const productUnits = unitsByProduct[product.id] || [];
+      normalizeSearch(product.name).includes(normalizedSearch) ||
+      normalizeSearch(product.pn).includes(normalizedSearch) ||
+      productUnits.some((unit) => unitMatchesSearch(unit, normalizedSearch));
     const matchesStatus =
       filters.status === UNIT_STATUS_ALL ||
       productUnits.some((unit) => normalizeUnitStatus(unit.status) === filters.status);
@@ -306,19 +206,29 @@ export function filterProducts(products, unitsByProduct, filters) {
   });
 }
 
-export function filterUnitsByStatus(unitsByProduct, productId, status) {
+/**
+ * Unidades visiveis de um produto. Quando a busca coincide com o numero de serie
+ * ou a caixa de alguma unidade, somente essas unidades sao exibidas.
+ */
+export function filterUnitsByStatus(unitsByProduct, productId, status, searchTerm = '') {
   const productUnits = unitsByProduct[productId] || [];
+  const byStatus =
+    status === UNIT_STATUS_ALL
+      ? productUnits
+      : productUnits.filter((unit) => normalizeUnitStatus(unit.status) === status);
+  const normalizedSearch = normalizeSearch(searchTerm);
 
-  if (status === UNIT_STATUS_ALL) {
-    return productUnits;
+  if (!normalizedSearch) {
+    return byStatus;
   }
 
-  return productUnits.filter((unit) => normalizeUnitStatus(unit.status) === status);
+  const matchingUnits = byStatus.filter((unit) => unitMatchesSearch(unit, normalizedSearch));
+  return matchingUnits.length > 0 ? matchingUnits : byStatus;
 }
 
 export function getInventoryStatusLabel(status) {
   if (status === UNIT_STATUS_ALL) {
-    return 'Todos Status';
+    return 'Todos os status';
   }
 
   return getUnitStatusLabel(status);
