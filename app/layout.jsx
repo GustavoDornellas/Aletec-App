@@ -2,6 +2,7 @@ import { Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/components/AuthProvider';
 import { ThemeProvider } from '@/components/ThemeProvider';
+import { MagicBentoStage } from '@/components/ui/MagicBentoStage';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -35,7 +36,10 @@ export default function RootLayout({ children }) {
     >
       <body suppressHydrationWarning className="bg-canvas text-fg antialiased">
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <MagicBentoStage />
+          <div className="relative z-10">
+            <AuthProvider>{children}</AuthProvider>
+          </div>
         </ThemeProvider>
       </body>
     </html>

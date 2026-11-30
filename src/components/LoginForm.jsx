@@ -31,12 +31,12 @@ export function LoginForm() {
   const hasCredentialError = Boolean(errorMessage);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
+    <div className="flex min-h-screen items-center justify-center px-4 py-10">
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
-        className="w-full max-w-md rounded-2xl border border-line bg-card p-7 sm:p-9"
+        className="magic-bento-card w-full max-w-md rounded-2xl border border-line bg-card/92 p-7 sm:p-9"
       >
         <div className="mb-8 flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-fg text-canvas">

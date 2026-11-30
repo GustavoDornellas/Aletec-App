@@ -2,11 +2,18 @@
 
 import { cn } from '@/utils/cn';
 
-export function Card({ as: Component = 'section', className, children, ...props }) {
+export function Card({
+  as: Component = 'section',
+  interactiveGlow = true,
+  className,
+  children,
+  ...props
+}) {
   return (
     <Component
       className={cn(
-        'rounded-2xl border border-line bg-card transition-colors duration-150',
+        'rounded-2xl border border-line bg-card/92 transition-colors duration-150',
+        interactiveGlow && 'magic-bento-card',
         className
       )}
       {...props}

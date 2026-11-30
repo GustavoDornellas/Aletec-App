@@ -271,7 +271,7 @@ export function HomePageContent() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-canvas">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4">
         <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-fg text-canvas">
           <Cpu size={22} aria-hidden="true" />
         </span>
@@ -368,7 +368,7 @@ export function HomePageContent() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-canvas">
+      <div className="min-h-screen">
         <a
           href="#conteudo"
           className="sr-only z-[400] rounded-lg bg-fg px-4 py-2 text-sm font-semibold text-canvas focus:not-sr-only focus:fixed focus:left-4 focus:top-4"

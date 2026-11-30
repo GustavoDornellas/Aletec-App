@@ -31,6 +31,7 @@
   --color-accent-ink: #0a0a0a;
   --color-accent-hover: #e5e5e5;
   --color-accent-soft: rgb(255 255 255 / 0.08);
+  --bento-glow-rgb: 255 255 255;
 
   --color-success: #4ade80;
   --color-success-soft: rgb(74 222 128 / 0.1);
@@ -144,7 +145,58 @@
 
   .field:focus {
     border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px rgb(59 130 246 / 0.18);
+    box-shadow: 0 0 0 3px rgb(255 255 255 / 0.12);
+  }
+
+  /* Efeito interativo inspirado no Magic Bento (React Bits) */
+  .magic-bento-card {
+    position: relative;
+    --glow-x: 50%;
+    --glow-y: 50%;
+    --glow-intensity: 0;
+    --glow-radius: 280px;
+  }
+
+  .magic-bento-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      340px circle at var(--glow-x) var(--glow-y),
+      rgb(var(--bento-glow-rgb) / calc(var(--glow-intensity) * 0.055)) 0%,
+      rgb(var(--bento-glow-rgb) / calc(var(--glow-intensity) * 0.015)) 42%,
+      transparent 70%
+    );
+    z-index: 1;
+    transition: opacity 220ms ease;
+  }
+
+  .magic-bento-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      var(--glow-radius) circle at var(--glow-x) var(--glow-y),
+      rgb(var(--bento-glow-rgb) / calc(var(--glow-intensity) * 0.62)) 0%,
+      rgb(var(--bento-glow-rgb) / calc(var(--glow-intensity) * 0.22)) 36%,
+      transparent 68%
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    z-index: 20;
+    transition: opacity 220ms ease;
+  }
+
+  .magic-bento-card > * {
+    position: relative;
+    z-index: 2;
   }
 
   .field[aria-invalid="true"] {
