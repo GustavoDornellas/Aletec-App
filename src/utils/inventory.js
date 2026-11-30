@@ -233,3 +233,55 @@ export function getInventoryStatusLabel(status) {
 
   return getUnitStatusLabel(status);
 }
+
+/**
+ * Status explicito do produto exibido diretamente na linha da tabela de Estoque.
+ * Prioriza o estado comercial ativo mais relevante quando ha multiplas unidades.
+ */
+export function resolveProductDisplayStatus(productUnits = []) {
+  const units = Array.isArray(productUnits) ? productUnits : [];
+
+  if (units.length === 0) {
+    return {
+      label: 'Sem unidades',
+      tone: 'neutral',
+      detail: '',
+    };
+  }
+
+  const counts = units.reduce((acc, unit) => {
+    const status = normalizeUnitStatus(unit.status);
+    acc[status] = (acc[status] || 0) + (unit.quantity || 1);
+    return acc;
+  }, {});
+
+  const statusOrder = [
+    UNIT_STATUS_IN_STOCK,
+    UNIT_STATUS_ANNOUNCED,
+    UNIT_STATUS_RETURNED,
+    UNIT_STATUS_USED,
+    UNIT_STATUS_SOLD,
+  ];
+
+  const activeStatuses = statusOrder.filter((status) => (counts[status] || 0) > 0);
+  const primaryStatus = activeStatuses[0] || UNIT_STATUS_IN_STOCK;
+  const totalCount = Object.values(counts).reduce((sum, value) => sum + value, 0);
+  const primaryCount = counts[primaryStatus] || 0;
+
+  const toneByStatus = {
+    [UNIT_STATUS_IN_STOCK]: 'neutral',
+    [UNIT_STATUS_ANNOUNCED]: 'accent',
+    [UNIT_STATUS_USED]: 'warning',
+    [UNIT_STATUS_SOLD]: 'success',
+    [UNIT_STATUS_RETURNED]: 'danger',
+  };
+
+  return {
+    label: getUnitStatusLabel(primaryStatus),
+    tone: toneByStatus[primaryStatus] || 'neutral',
+    detail:
+      activeStatuses.length > 1
+        ? `${primaryCount} de ${totalCount} un.`
+        : '',
+  };
+}

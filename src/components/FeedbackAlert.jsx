@@ -15,8 +15,8 @@ export function FeedbackAlert({ feedback }) {
     <div
       role={isError ? 'alert' : 'status'}
       className={cn(
-        'flex items-start gap-3 rounded-xl border px-4 py-3 text-sm',
-        isError ? 'border-danger/30 bg-danger-soft text-[#ffb4b4]' : 'border-success/25 bg-success-soft text-[#9be7b5]'
+        'flex items-start gap-3 rounded-xl border px-4 py-3.5 text-sm',
+        isError ? 'border-danger/25 bg-danger-soft text-danger' : 'border-success/25 bg-success-soft text-success'
       )}
     >
       <Icon size={18} className="mt-0.5 shrink-0" aria-hidden="true" />

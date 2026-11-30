@@ -16,6 +16,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, EmptyState, PageHeader } from '@/components/ui/Card';
+import { FadeIn } from '@/components/ui/MotionPrimitives';
 import {
   buildReturnBySaleId,
   getSaleSituation,
@@ -128,7 +129,7 @@ export function SalesView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Vendas"
         description="Histórico comercial, valores brutos e líquidos, previsão e confirmação de recebimento."
@@ -139,7 +140,7 @@ export function SalesView({
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
         {[
           {
             label: 'Faturamento bruto',
@@ -162,18 +163,20 @@ export function SalesView({
             value: formatCurrency(periodFinancials.receivable),
             sub: 'Aguardando liberação',
           },
-        ].map((card) => (
-          <Card key={card.label} className="p-4">
-            <p className="text-xs font-medium text-fg-muted">{card.label}</p>
-            <p className={`tabular mt-2 text-2xl font-semibold ${card.tone || 'text-fg'}`}>
-              {card.value}
-            </p>
-            <p className="mt-1 text-xs text-fg-subtle">{card.sub}</p>
-          </Card>
+        ].map((card, index) => (
+          <FadeIn key={card.label} delay={index * 0.03}>
+            <Card className="h-full p-5 sm:p-6 hover:border-line-strong">
+              <p className="text-xs font-medium text-fg-muted">{card.label}</p>
+              <p className={`tabular mt-3 text-2xl font-semibold ${card.tone || 'text-fg'}`}>
+                {card.value}
+              </p>
+              <p className="tabular mt-1.5 text-xs text-fg-subtle">{card.sub}</p>
+            </Card>
+          </FadeIn>
         ))}
       </div>
 
-      <Card className="p-4">
+      <Card className="p-5">
         <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_190px_210px]">
           <div className="relative">
             <Search
@@ -280,15 +283,15 @@ export function SalesView({
           <div className="overflow-x-auto">
             <table className="w-full min-w-[880px] border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-line bg-elevated/55 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
-                  <th className="px-5 py-3">Produto vendido</th>
-                  <th className="px-4 py-3">Data</th>
-                  <th className="px-4 py-3 text-right">Valor bruto</th>
-                  <th className="px-4 py-3 text-right">Valor líquido</th>
-                  <th className="px-4 py-3">Previsão</th>
-                  <th className="px-4 py-3">Recebimento</th>
-                  <th className="px-4 py-3">Situação</th>
-                  <th className="px-5 py-3 text-right">Ações</th>
+                <tr className="border-b border-line bg-elevated/60 text-[11px] font-medium uppercase tracking-wider text-fg-subtle">
+                  <th className="px-6 py-3.5">Produto vendido</th>
+                  <th className="px-4 py-3.5">Data</th>
+                  <th className="px-4 py-3.5 text-right">Valor bruto</th>
+                  <th className="px-4 py-3.5 text-right">Valor líquido</th>
+                  <th className="px-4 py-3.5">Previsão</th>
+                  <th className="px-4 py-3.5">Recebimento</th>
+                  <th className="px-4 py-3.5">Situação</th>
+                  <th className="px-6 py-3.5 text-right">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -301,9 +304,9 @@ export function SalesView({
                   return (
                     <tr
                       key={sale.id}
-                      className="transition-colors hover:bg-elevated/35"
+                      className="transition-colors hover:bg-white/[0.025]"
                     >
-                      <td className="px-5 py-3.5">
+                      <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-fg">
                             {sale.product

@@ -23,8 +23,8 @@ export function InventoryFilters({
     Boolean(searchTerm.trim()) || category !== 'Todas' || status !== UNIT_STATUS_ALL;
 
   return (
-    <Card className="p-4">
-      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_200px_200px]">
+    <Card className="p-5">
+      <div className="grid gap-3.5 md:grid-cols-[minmax(0,1fr)_210px_210px]">
         <div className="relative">
           <Search
             size={15}
@@ -85,14 +85,14 @@ export function InventoryFilters({
       </div>
 
       {hasActiveFilters ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-fg-subtle">
-          <span>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3.5 text-xs text-fg-subtle">
+          <span className="tabular">
             {totalResults} modelo(s) encontrado(s) para os filtros selecionados.
           </span>
           <button
             type="button"
             onClick={onClearFilters}
-            className="font-semibold text-[#9cc0fb] hover:underline"
+            className="font-medium text-fg underline-offset-4 hover:underline"
           >
             Limpar filtros
           </button>

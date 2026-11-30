@@ -10,6 +10,7 @@ import { ProductModal } from '@/components/ProductModal';
 import { UnitModal } from '@/components/UnitModal';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
+import { FadeIn } from '@/components/ui/MotionPrimitives';
 import { buildInventoryCsv, downloadCsv, parseCsvContent } from '@/utils/csv';
 import { formatCurrency, formatNumber } from '@/utils/format';
 import {
@@ -175,7 +176,7 @@ export function InventoryView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Estoque"
         description="Cadastro de placas, unidades individuais, número de série e localização física."
@@ -213,7 +214,7 @@ export function InventoryView({
         className="hidden"
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
         {[
           {
             label: 'Em estoque',
@@ -235,12 +236,14 @@ export function InventoryView({
             value: formatNumber(inventorySummary.totalUnits),
             sub: `${formatNumber(inventorySummary.totalProducts)} modelo(s) · ${formatNumber(inventorySummary.usedUnits || 0)} utilizada(s)`,
           },
-        ].map((item) => (
-          <Card key={item.label} className="p-4">
-            <p className="text-xs font-medium text-fg-muted">{item.label}</p>
-            <p className="tabular mt-2 text-2xl font-semibold text-fg">{item.value}</p>
-            <p className="mt-1 text-xs text-fg-subtle">{item.sub}</p>
-          </Card>
+        ].map((item, index) => (
+          <FadeIn key={item.label} delay={index * 0.03}>
+            <Card className="h-full p-5 sm:p-6 hover:border-line-strong">
+              <p className="text-xs font-medium text-fg-muted">{item.label}</p>
+              <p className="tabular mt-3 text-2xl font-semibold text-fg">{item.value}</p>
+              <p className="tabular mt-1.5 text-xs text-fg-subtle">{item.sub}</p>
+            </Card>
+          </FadeIn>
         ))}
       </div>
 
@@ -265,6 +268,7 @@ export function InventoryView({
         deletingProductId={deletingProductId}
         deletingUnitId={deletingUnitId}
         filteredProducts={filteredProducts}
+        unitsByProduct={unitsByProduct}
         getVisibleUnits={getVisibleUnits}
         onAddUnit={(product) => {
           setSelectedProduct(product);

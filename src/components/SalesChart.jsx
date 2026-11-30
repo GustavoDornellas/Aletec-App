@@ -6,7 +6,7 @@ import { formatCompactCurrency, formatCurrency, formatNumber } from '@/utils/for
 
 const HEIGHT = 260;
 const PADDING = { top: 16, right: 12, bottom: 30, left: 56 };
-const LINE_COLOR = '#3b82f6';
+const LINE_COLOR = '#e5e5e5';
 
 function niceStep(rawStep) {
   if (rawStep <= 0) {
@@ -213,8 +213,8 @@ export function SalesChart({ data, metric = 'revenue', ariaLabel }) {
           >
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={LINE_COLOR} stopOpacity="0.22" />
-                <stop offset="100%" stopColor={LINE_COLOR} stopOpacity="0" />
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.14" />
+                <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
               </linearGradient>
             </defs>
 
@@ -228,7 +228,7 @@ export function SalesChart({ data, metric = 'revenue', ariaLabel }) {
                     x2={width - PADDING.right}
                     y1={y}
                     y2={y}
-                    stroke="#252b38"
+                    stroke="#242424"
                     strokeDasharray={tick === 0 ? undefined : '2 4'}
                     strokeWidth="1"
                   />
@@ -288,24 +288,24 @@ export function SalesChart({ data, metric = 'revenue', ariaLabel }) {
                   transition={{ type: 'spring', stiffness: 500, damping: 40 }}
                   y1={PADDING.top}
                   y2={geometry.baseline}
-                  stroke="#384152"
+                  stroke="#404040"
                   strokeWidth="1"
                 />
                 <motion.circle
                   initial={false}
                   animate={{ cx: activePoint.x, cy: activePoint.y }}
                   transition={{ type: 'spring', stiffness: 500, damping: 40 }}
-                  r="9"
-                  fill={LINE_COLOR}
-                  fillOpacity="0.18"
+                  r="8"
+                  fill="#ffffff"
+                  fillOpacity="0.14"
                 />
                 <motion.circle
                   initial={false}
                   animate={{ cx: activePoint.x, cy: activePoint.y }}
                   transition={{ type: 'spring', stiffness: 500, damping: 40 }}
                   r="4"
-                  fill="#0c0e12"
-                  stroke={LINE_COLOR}
+                  fill="#0a0a0a"
+                  stroke="#ffffff"
                   strokeWidth="2"
                 />
               </g>
@@ -317,7 +317,7 @@ export function SalesChart({ data, metric = 'revenue', ariaLabel }) {
               initial={false}
               animate={{ left: tooltipLeft, top: Math.max(0, activePoint.y - 70) }}
               transition={{ type: 'spring', stiffness: 500, damping: 40 }}
-              className="pointer-events-none absolute -translate-x-1/2 rounded-lg border border-line-strong bg-elevated/95 px-3 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur"
+              className="pointer-events-none absolute -translate-x-1/2 rounded-lg border border-line-strong bg-elevated/95 px-3 py-2 backdrop-blur"
               aria-hidden="true"
             >
               <p className="whitespace-nowrap text-[11px] capitalize text-fg-subtle">{activeItem.fullLabel}</p>

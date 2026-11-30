@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AlertCircle, CheckCircle2, Cpu, X } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { DashboardSkeleton, DashboardView } from '@/components/DashboardView';
@@ -44,8 +44,8 @@ function Toast({ feedback, onDismiss }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             className={cn(
-              'pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border bg-card px-4 py-3 text-sm shadow-[0_16px_40px_rgba(0,0,0,0.5)]',
-              feedback.type === 'error' ? 'border-danger/40' : 'border-success/30'
+              'pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border bg-card px-4 py-3 text-sm',
+              feedback.type === 'error' ? 'border-danger/35' : 'border-success/25'
             )}
           >
             {feedback.type === 'error' ? (
@@ -188,7 +188,7 @@ export function HomePageContent() {
   if (authLoading) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-canvas">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-white">
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-fg text-canvas">
           <Cpu size={22} aria-hidden="true" />
         </span>
         <p className="text-sm text-fg-subtle">Carregando o Aletec...</p>
@@ -266,13 +266,14 @@ export function HomePageContent() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <a
-        href="#conteudo"
-        className="sr-only z-[400] rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
-      >
-        Pular para o conteúdo
-      </a>
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-canvas">
+        <a
+          href="#conteudo"
+          className="sr-only z-[400] rounded-lg bg-fg px-4 py-2 text-sm font-semibold text-canvas focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+        >
+          Pular para o conteúdo
+        </a>
 
       <FloatingNavbar
         activeView={activeView}
@@ -289,7 +290,7 @@ export function HomePageContent() {
         mlStatus={mlStatus}
       />
 
-      <main id="conteudo" className="mx-auto w-full max-w-[1400px] px-3 pb-16 pt-6 sm:px-4 md:pt-8">
+        <main id="conteudo" className="mx-auto w-full max-w-[1400px] px-4 pb-20 pt-8 sm:px-6 md:pt-10">
         {inventory.error ? (
           <div className="mb-6">
             <FeedbackAlert feedback={{ type: 'error', message: inventory.error }} />
@@ -325,8 +326,9 @@ export function HomePageContent() {
         onFeedback={showFeedback}
       />
 
-      <Toast feedback={feedback} onDismiss={() => setFeedback(null)} />
-    </div>
+        <Toast feedback={feedback} onDismiss={() => setFeedback(null)} />
+      </div>
+    </MotionConfig>
   );
 }
 

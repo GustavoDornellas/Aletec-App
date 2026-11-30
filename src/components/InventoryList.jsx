@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, EmptyState } from '@/components/ui/Card';
 import { cn } from '@/utils/cn';
 import { formatCurrency, formatNumber } from '@/utils/format';
+import { resolveProductDisplayStatus } from '@/utils/inventory';
 import {
   getUnitStatusLabel,
   getUnitStatusTone,
@@ -35,6 +36,7 @@ export function InventoryList({
   deletingProductId,
   deletingUnitId,
   filteredProducts,
+  unitsByProduct = {},
   getVisibleUnits,
   onAddUnit,
   onDeleteProduct,
@@ -59,17 +61,20 @@ export function InventoryList({
 
   return (
     <Card className="overflow-hidden">
-      <div className="hidden grid-cols-12 items-center gap-4 border-b border-line bg-elevated/55 px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle md:grid">
-        <div className="col-span-5">Marca e Modelo (PN)</div>
+      <div className="hidden grid-cols-12 items-center gap-4 border-b border-line bg-elevated/60 px-6 py-3.5 text-[11px] font-medium uppercase tracking-wider text-fg-subtle md:grid">
+        <div className="col-span-4">Marca e Modelo (PN)</div>
         <div className="col-span-2">Categoria</div>
-        <div className="col-span-2">Disponibilidade</div>
-        <div className="col-span-2 text-right">Valor Base</div>
+        <div className="col-span-2">Status</div>
+        <div className="col-span-2">Unidades</div>
+        <div className="col-span-1 text-right">Valor</div>
         <div className="col-span-1 text-right">Ações</div>
       </div>
 
       <div className="divide-y divide-line">
         {filteredProducts.map((product) => {
           const visibleUnits = getVisibleUnits(product.id);
+          const allUnits = unitsByProduct[product.id] || [];
+          const displayStatus = resolveProductDisplayStatus(allUnits);
           const isExpanded = expandedId === product.id || Boolean(hasSearchMatch?.(product.id));
           const availableCount = (product.inStock || 0) + (product.available || 0);
 
@@ -86,12 +91,12 @@ export function InventoryList({
                     onToggleExpanded(product.id);
                   }
                 }}
-                className="group cursor-pointer px-4 py-4 transition-colors hover:bg-elevated/45 focus-visible:bg-elevated/60 md:grid md:grid-cols-12 md:items-center md:gap-4 md:px-5"
+                className="group cursor-pointer px-5 py-4 transition-colors duration-150 hover:bg-white/[0.025] focus-visible:bg-white/[0.04] md:grid md:grid-cols-12 md:items-center md:gap-4 md:px-6"
               >
-                <div className="flex items-start justify-between gap-3 md:col-span-5 md:justify-start">
-                  <div className="flex min-w-0 items-center gap-3">
+                <div className="flex items-start justify-between gap-3 md:col-span-4 md:justify-start">
+                  <div className="flex min-w-0 items-center gap-3.5">
                     <ChevronDown
-                      size={17}
+                      size={16}
                       aria-hidden="true"
                       className={cn(
                         'shrink-0 text-fg-subtle transition-transform duration-200',
@@ -128,7 +133,7 @@ export function InventoryList({
 
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-fg">{product.name}</p>
-                      <p className="truncate text-xs text-fg-muted">Modelo / PN: {product.pn}</p>
+                      <p className="truncate text-xs text-fg-muted">PN: {product.pn}</p>
                       <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-fg-subtle">
                         <MapPin size={11} aria-hidden="true" />
                         {product.boxSummary || 'Sem localização informada'}
@@ -143,32 +148,31 @@ export function InventoryList({
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 md:col-span-2 md:mt-0">
                   <Badge dot={false}>{product.category}</Badge>
-                  <div className="flex items-center gap-1.5 md:hidden">
-                    <Badge tone={availableCount > 0 ? 'success' : 'neutral'}>
-                      {formatNumber(availableCount)} disp.
-                    </Badge>
-                    <span className="text-xs text-fg-subtle">
-                      ({formatNumber(product.total || 0)} total)
+                  <div className="flex items-center gap-2 md:hidden">
+                    <Badge tone={displayStatus.tone}>{displayStatus.label}</Badge>
+                    <span className="tabular text-xs text-fg-subtle">
+                      {formatNumber(product.total || 0)} un.
                     </span>
                   </div>
                 </div>
 
                 <div className="hidden md:col-span-2 md:block">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge tone={availableCount > 0 ? 'success' : 'neutral'}>
-                      {formatNumber(availableCount)} disp.
-                    </Badge>
-                    {product.available > 0 ? (
-                      <Badge tone="accent">{formatNumber(product.available)} anunc.</Badge>
-                    ) : null}
-                  </div>
-                  <p className="mt-1 text-[11px] text-fg-subtle">
-                    {formatNumber(product.inStock || 0)} em estoque · {formatNumber(product.sold || 0)} vend. ·{' '}
-                    {formatNumber(product.total || 0)} total
+                  <Badge tone={displayStatus.tone}>{displayStatus.label}</Badge>
+                  {displayStatus.detail ? (
+                    <p className="tabular mt-1 text-[11px] text-fg-subtle">{displayStatus.detail}</p>
+                  ) : null}
+                </div>
+
+                <div className="hidden md:col-span-2 md:block">
+                  <p className="tabular text-xs font-medium text-fg">
+                    {formatNumber(availableCount)} disponível(is)
+                  </p>
+                  <p className="tabular mt-0.5 text-[11px] text-fg-subtle">
+                    {formatNumber(product.sold || 0)} vend. · {formatNumber(product.total || 0)} total
                   </p>
                 </div>
 
-                <div className="tabular hidden text-right text-sm font-semibold text-fg md:col-span-2 md:block">
+                <div className="tabular hidden text-right text-sm font-medium text-fg md:col-span-1 md:block">
                   {formatCurrency(product.price)}
                 </div>
 
@@ -211,11 +215,11 @@ export function InventoryList({
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
                     transition={{ duration: 0.18 }}
-                    className="overflow-hidden border-t border-line bg-canvas/55"
+                    className="overflow-hidden border-t border-line bg-canvas/70"
                   >
-                    <div className="space-y-2.5 px-4 py-4 md:px-6">
+                    <div className="space-y-3 px-5 py-5 md:px-7">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-semibold text-fg-muted">
+                        <p className="tabular text-xs font-medium text-fg-muted">
                           Unidades físicas ({formatNumber(visibleUnits.length)})
                         </p>
                         <Button
@@ -229,17 +233,17 @@ export function InventoryList({
                       </div>
 
                       {visibleUnits.length === 0 ? (
-                        <p className="rounded-xl border border-dashed border-line py-5 text-center text-xs text-fg-subtle">
+                        <p className="rounded-xl border border-dashed border-line py-6 text-center text-xs text-fg-subtle">
                           Nenhuma unidade cadastrada para os filtros atuais.
                         </p>
                       ) : (
-                        <div className="space-y-2">
+                        <div className="space-y-2.5">
                           {visibleUnits.map((unit) => (
                             <div
                               key={unit.id}
-                              className="flex flex-col gap-3 rounded-xl border border-line bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                              className="flex flex-col gap-3 rounded-xl border border-line bg-card px-4 py-3.5 transition-colors hover:border-line-strong sm:flex-row sm:items-center sm:justify-between"
                             >
-                              <div className="flex min-w-0 flex-wrap items-center gap-3">
+                              <div className="flex min-w-0 flex-wrap items-center gap-3.5">
                                 {unit.image ? (
                                   <button
                                     type="button"
@@ -264,7 +268,7 @@ export function InventoryList({
                                 ) : null}
 
                                 <div className="min-w-0">
-                                  <div className="flex flex-wrap items-center gap-2">
+                                  <div className="flex flex-wrap items-center gap-2.5">
                                     <span className="font-mono text-xs font-semibold text-fg">
                                       {unit.sn}
                                     </span>
@@ -272,7 +276,7 @@ export function InventoryList({
                                       {getUnitStatusLabel(unit.status)}
                                     </Badge>
                                   </div>
-                                  <p className="mt-0.5 flex items-center gap-1.5 text-xs text-fg-subtle">
+                                  <p className="mt-1 flex items-center gap-1.5 text-xs text-fg-subtle">
                                     <MapPin size={12} aria-hidden="true" />
                                     <span>{unit.box || 'Sem caixa informada'}</span>
                                   </p>
@@ -321,8 +325,8 @@ export function InventoryList({
         })}
       </div>
 
-      <div className="flex items-center justify-between border-t border-line bg-elevated/35 px-5 py-3 text-xs text-fg-subtle">
-        <span>Exibindo {formatNumber(filteredProducts.length)} modelo(s) de placa</span>
+      <div className="flex items-center justify-between border-t border-line bg-elevated/35 px-6 py-3.5 text-xs text-fg-subtle">
+        <span className="tabular">Exibindo {formatNumber(filteredProducts.length)} modelo(s) de placa</span>
       </div>
     </Card>
   );

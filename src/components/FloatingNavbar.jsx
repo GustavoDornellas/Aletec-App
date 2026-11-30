@@ -33,7 +33,7 @@ export const NAV_ITEMS = [
 const NOTIFICATION_TONES = {
   warning: 'bg-warning',
   danger: 'bg-danger',
-  accent: 'bg-accent',
+  accent: 'bg-fg',
   success: 'bg-success',
 };
 
@@ -49,7 +49,7 @@ function PopoverPanel({ isOpen, className, children, label }) {
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.14 }}
           className={cn(
-            'absolute right-0 top-[calc(100%+10px)] z-50 w-[320px] max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-line bg-card shadow-[0_16px_40px_rgba(0,0,0,0.5)]',
+            'absolute right-0 top-[calc(100%+10px)] z-50 w-[320px] max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-line-strong bg-card',
             className
           )}
         >
@@ -148,39 +148,45 @@ export function FloatingNavbar({
       <nav
         aria-label="Navegacao principal"
         ref={navRef}
-        className="relative mx-auto flex h-14 max-w-[1400px] items-center gap-2 rounded-2xl border border-line bg-card/90 px-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-md sm:px-3"
+        className="relative mx-auto flex h-14 max-w-[1400px] items-center gap-2 rounded-2xl border border-line bg-card/90 px-3 backdrop-blur-md"
       >
         <button
           type="button"
           onClick={() => navigate('dashboard')}
-          className="flex h-10 shrink-0 items-center gap-2.5 rounded-xl pl-1.5 pr-3 transition-colors hover:bg-elevated"
+          className="flex h-10 shrink-0 items-center gap-2.5 rounded-xl pl-1.5 pr-3 transition-colors hover:bg-white/[0.05]"
           aria-label="Aletec, ir para o Dashboard"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-white">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-fg text-canvas">
             <Cpu size={17} aria-hidden="true" />
           </span>
           <span className="text-[15px] font-semibold tracking-tight text-fg">Aletec</span>
         </button>
 
-        <ul className="mx-auto hidden items-center gap-0.5 lg:flex">
+        <ul className="mx-auto hidden items-center gap-1 lg:flex">
           {NAV_ITEMS.map((item) => {
             const isActive = item.id === activeView;
 
             return (
-              <li key={item.id}>
+              <li key={item.id} className="relative">
                 <button
                   type="button"
                   onClick={() => navigate(item.id)}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'flex h-9 items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium transition-colors',
-                    isActive
-                      ? 'bg-accent-soft text-[#9cc0fb]'
-                      : 'text-fg-muted hover:bg-elevated hover:text-fg'
+                    'relative flex h-9 items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium transition-colors',
+                    isActive ? 'text-fg' : 'text-fg-muted hover:text-fg'
                   )}
                 >
-                  <item.icon size={15} aria-hidden="true" className="hidden xl:block" />
-                  {item.label}
+                  {isActive ? (
+                    <motion.span
+                      layoutId="navbar-active-pill"
+                      transition={{ type: 'spring', stiffness: 450, damping: 36 }}
+                      className="absolute inset-0 rounded-[10px] border border-white/[0.1] bg-white/[0.08]"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <item.icon size={15} aria-hidden="true" className="relative hidden xl:block" />
+                  <span className="relative">{item.label}</span>
                 </button>
               </li>
             );
@@ -191,7 +197,7 @@ export function FloatingNavbar({
           <span
             className={cn(
               'mr-1 hidden items-center gap-1.5 rounded-lg px-2 text-[11px] font-medium text-fg-subtle md:flex',
-              syncing && 'text-[#9cc0fb]'
+              syncing && 'text-fg'
             )}
             aria-live="polite"
           >
@@ -374,7 +380,7 @@ export function FloatingNavbar({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.15 }}
-              className="absolute inset-x-0 top-[calc(100%+8px)] grid grid-cols-2 gap-1 rounded-2xl border border-line bg-card p-2 shadow-[0_16px_40px_rgba(0,0,0,0.5)] sm:grid-cols-3 lg:hidden"
+              className="absolute inset-x-0 top-[calc(100%+8px)] grid grid-cols-2 gap-1 rounded-2xl border border-line-strong bg-card p-2 sm:grid-cols-3 lg:hidden"
             >
               {NAV_ITEMS.map((item) => {
                 const isActive = item.id === activeView;
@@ -388,7 +394,7 @@ export function FloatingNavbar({
                       className={cn(
                         'flex h-12 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors',
                         isActive
-                          ? 'bg-accent-soft text-[#9cc0fb]'
+                          ? 'border border-white/[0.1] bg-white/[0.08] text-fg'
                           : 'text-fg-muted hover:bg-elevated hover:text-fg'
                       )}
                     >

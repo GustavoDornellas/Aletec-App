@@ -204,7 +204,7 @@ export function UnitModal({
             type="file"
             accept="image/*"
             onChange={handleImageFileChange}
-            className="field py-1.5 text-xs text-fg-muted file:mr-3 file:rounded-md file:border-0 file:bg-accent-soft file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#9cc0fb]"
+            className="field py-1.5 text-xs text-fg-muted file:mr-3 file:rounded-md file:border-0 file:bg-white/[0.08] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-fg"
           />
           {imageName ? <p className="mt-1.5 text-xs text-fg-subtle">{imageName}</p> : null}
           {formData.image ? (

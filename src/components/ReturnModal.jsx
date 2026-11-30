@@ -150,7 +150,7 @@ function ReturnForm({ returnRecord, initialSaleId, saleOptions, onClose, onSave,
             type="checkbox"
             checked={form.hadCost}
             onChange={(event) => update('hadCost', event.target.checked)}
-            className="h-5 w-5 accent-[#3b82f6]"
+            className="h-5 w-5 accent-white"
           />
         </label>
         {form.hadCost ? (

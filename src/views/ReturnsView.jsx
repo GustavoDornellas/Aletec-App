@@ -13,6 +13,7 @@ import {
 import { Badge, SegmentedControl } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, EmptyState, PageHeader } from '@/components/ui/Card';
+import { FadeIn } from '@/components/ui/MotionPrimitives';
 import { summarizeReturns } from '@/utils/analytics';
 import { formatCurrency, formatDate, formatNumber } from '@/utils/format';
 import {
@@ -93,7 +94,7 @@ export function ReturnsView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Devoluções"
         description="Acompanhamento de solicitações em análise e devoluções confirmadas, preservando o histórico da venda."
@@ -104,39 +105,45 @@ export function ReturnsView({
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="p-4">
-          <p className="text-xs font-medium text-fg-muted">Solicitações em aberto</p>
-          <p className="tabular mt-2 text-2xl font-semibold text-fg">
-            {formatNumber(summary.openRequests)}
-          </p>
-          <p className="mt-1 text-xs text-fg-subtle">
-            Ainda não alteram o estoque físico nem anulam a venda
-          </p>
-        </Card>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+        <FadeIn delay={0}>
+          <Card className="h-full p-5 sm:p-6 hover:border-line-strong">
+            <p className="text-xs font-medium text-fg-muted">Solicitações em aberto</p>
+            <p className="tabular mt-3 text-2xl font-semibold text-fg">
+              {formatNumber(summary.openRequests)}
+            </p>
+            <p className="mt-1.5 text-xs text-fg-subtle">
+              Ainda não alteram o estoque físico nem anulam a venda
+            </p>
+          </Card>
+        </FadeIn>
 
-        <Card className="p-4">
-          <p className="text-xs font-medium text-fg-muted">Devoluções confirmadas</p>
-          <p className="tabular mt-2 text-2xl font-semibold text-fg">
-            {formatNumber(summary.confirmed)}
-          </p>
-          <p className="mt-1 text-xs text-fg-subtle">
-            Unidades marcadas como devolvidas
-          </p>
-        </Card>
+        <FadeIn delay={0.04}>
+          <Card className="h-full p-5 sm:p-6 hover:border-line-strong">
+            <p className="text-xs font-medium text-fg-muted">Devoluções confirmadas</p>
+            <p className="tabular mt-3 text-2xl font-semibold text-fg">
+              {formatNumber(summary.confirmed)}
+            </p>
+            <p className="mt-1.5 text-xs text-fg-subtle">
+              Unidades marcadas como devolvidas
+            </p>
+          </Card>
+        </FadeIn>
 
-        <Card className="p-4">
-          <p className="text-xs font-medium text-fg-muted">Prejuízo acumulado</p>
-          <p className="tabular mt-2 text-2xl font-semibold text-danger">
-            {formatCurrency(summary.loss)}
-          </p>
-          <p className="mt-1 text-xs text-fg-subtle">
-            Soma de devoluções confirmadas com custo
-          </p>
-        </Card>
+        <FadeIn delay={0.08}>
+          <Card className="h-full p-5 sm:p-6 hover:border-line-strong">
+            <p className="text-xs font-medium text-fg-muted">Prejuízo acumulado</p>
+            <p className="tabular mt-3 text-2xl font-semibold text-danger">
+              {formatCurrency(summary.loss)}
+            </p>
+            <p className="mt-1.5 text-xs text-fg-subtle">
+              Soma de devoluções confirmadas com custo
+            </p>
+          </Card>
+        </FadeIn>
       </div>
 
-      <Card className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+      <Card className="flex flex-col gap-3.5 p-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="relative flex-1">
           <Search
             size={15}
@@ -189,14 +196,14 @@ export function ReturnsView({
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-line bg-elevated/55 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
-                  <th className="px-5 py-3">Produto devolvido</th>
-                  <th className="px-4 py-3">Venda relacionada</th>
-                  <th className="px-4 py-3">Data</th>
-                  <th className="px-4 py-3">Motivo e observações</th>
-                  <th className="px-4 py-3 text-right">Prejuízo</th>
-                  <th className="px-4 py-3">Situação</th>
-                  <th className="px-5 py-3 text-right">Ações</th>
+                <tr className="border-b border-line bg-elevated/60 text-[11px] font-medium uppercase tracking-wider text-fg-subtle">
+                  <th className="px-6 py-3.5">Produto devolvido</th>
+                  <th className="px-4 py-3.5">Venda relacionada</th>
+                  <th className="px-4 py-3.5">Data</th>
+                  <th className="px-4 py-3.5">Motivo e observações</th>
+                  <th className="px-4 py-3.5 text-right">Prejuízo</th>
+                  <th className="px-4 py-3.5">Situação</th>
+                  <th className="px-6 py-3.5 text-right">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -206,8 +213,8 @@ export function ReturnsView({
                   const isRequested = status === RETURN_STATUS_REQUESTED;
 
                   return (
-                    <tr key={item.id} className="transition-colors hover:bg-elevated/35">
-                      <td className="px-5 py-3.5">
+                    <tr key={item.id} className="transition-colors hover:bg-white/[0.025]">
+                      <td className="px-6 py-4">
                         <p className="font-semibold text-fg">
                           {sale?.product
                             ? `${sale.product.brand} ${sale.product.pn}`

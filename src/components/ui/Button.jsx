@@ -6,14 +6,14 @@ import { cn } from '@/utils/cn';
 
 const VARIANTS = {
   primary:
-    'bg-accent text-white hover:bg-accent-hover border border-transparent',
+    'bg-accent text-accent-ink hover:bg-accent-hover border border-transparent',
   secondary:
     'bg-elevated text-fg border border-line hover:border-line-strong hover:bg-hover',
-  ghost: 'bg-transparent text-fg-muted border border-transparent hover:bg-elevated hover:text-fg',
-  danger: 'bg-danger text-white border border-transparent hover:brightness-110',
+  ghost: 'bg-transparent text-fg-muted border border-transparent hover:bg-white/[0.06] hover:text-fg',
+  danger: 'bg-danger text-[#0a0a0a] border border-transparent hover:brightness-110',
   'danger-ghost':
     'bg-transparent text-danger border border-transparent hover:bg-danger-soft',
-  success: 'bg-success-soft text-success border border-transparent hover:brightness-125',
+  success: 'bg-success-soft text-success border border-success/20 hover:bg-success/20',
 };
 
 const SIZES = {

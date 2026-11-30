@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { BarChart3, Download, FileSpreadsheet, Layers, Tags } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, EmptyState, PageHeader } from '@/components/ui/Card';
+import { FadeIn } from '@/components/ui/MotionPrimitives';
 import {
   buildMonthlyReport,
   buildPerformanceBy,
@@ -80,7 +81,7 @@ export function ReportsView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Relatórios"
         description="Consolidação financeira por período, resultado líquido e exportação de dados em CSV."
@@ -137,51 +138,59 @@ export function ReportsView({
         </Card>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card className="p-4">
-          <p className="text-xs font-medium text-fg-muted">Faturamento bruto</p>
-          <p className="tabular mt-2 text-2xl font-semibold text-fg">
-            {formatCurrency(salesSummary.gross)}
-          </p>
-          <p className="mt-1 text-xs text-fg-subtle">
-            {formatNumber(salesSummary.count)} venda(s) concluída(s)
-          </p>
-        </Card>
+      <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+        <FadeIn delay={0}>
+          <Card className="h-full p-5 sm:p-6 hover:border-line-strong">
+            <p className="text-xs font-medium text-fg-muted">Faturamento bruto</p>
+            <p className="tabular mt-3 text-2xl font-semibold text-fg">
+              {formatCurrency(salesSummary.gross)}
+            </p>
+            <p className="tabular mt-1.5 text-xs text-fg-subtle">
+              {formatNumber(salesSummary.count)} venda(s) concluída(s)
+            </p>
+          </Card>
+        </FadeIn>
 
-        <Card className="p-4">
-          <p className="text-xs font-medium text-fg-muted">Valor líquido de vendas</p>
-          <p className="tabular mt-2 text-2xl font-semibold text-fg">
-            {formatCurrency(salesSummary.net)}
-          </p>
-          <p className="mt-1 text-xs text-fg-subtle">
-            {formatCurrency(salesSummary.received)} já recebido(s)
-          </p>
-        </Card>
+        <FadeIn delay={0.03}>
+          <Card className="h-full p-5 sm:p-6 hover:border-line-strong">
+            <p className="text-xs font-medium text-fg-muted">Valor líquido de vendas</p>
+            <p className="tabular mt-3 text-2xl font-semibold text-fg">
+              {formatCurrency(salesSummary.net)}
+            </p>
+            <p className="tabular mt-1.5 text-xs text-fg-subtle">
+              {formatCurrency(salesSummary.received)} já recebido(s)
+            </p>
+          </Card>
+        </FadeIn>
 
-        <Card className="p-4">
-          <p className="text-xs font-medium text-fg-muted">Prejuízo com devoluções</p>
-          <p className="tabular mt-2 text-2xl font-semibold text-danger">
-            {formatCurrency(returnsSummary.loss)}
-          </p>
-          <p className="mt-1 text-xs text-fg-subtle">
-            {formatNumber(returnsSummary.confirmed)} devolução(ões) confirmada(s)
-          </p>
-        </Card>
+        <FadeIn delay={0.06}>
+          <Card className="h-full p-5 sm:p-6 hover:border-line-strong">
+            <p className="text-xs font-medium text-fg-muted">Prejuízo com devoluções</p>
+            <p className="tabular mt-3 text-2xl font-semibold text-danger">
+              {formatCurrency(returnsSummary.loss)}
+            </p>
+            <p className="tabular mt-1.5 text-xs text-fg-subtle">
+              {formatNumber(returnsSummary.confirmed)} devolução(ões) confirmada(s)
+            </p>
+          </Card>
+        </FadeIn>
 
-        <Card className="p-4">
-          <p className="text-xs font-medium text-fg-muted">Resultado líquido</p>
-          <p
-            className={`tabular mt-2 text-2xl font-semibold ${
-              netResult >= 0 ? 'text-success' : 'text-danger'
-            }`}
-          >
-            {formatCurrency(netResult)}
-          </p>
-          <p className="mt-1 text-xs text-fg-subtle">Líquido menos prejuízos</p>
-        </Card>
+        <FadeIn delay={0.09}>
+          <Card className="h-full p-5 sm:p-6 hover:border-line-strong">
+            <p className="text-xs font-medium text-fg-muted">Resultado líquido</p>
+            <p
+              className={`tabular mt-3 text-2xl font-semibold ${
+                netResult >= 0 ? 'text-success' : 'text-danger'
+              }`}
+            >
+              {formatCurrency(netResult)}
+            </p>
+            <p className="mt-1.5 text-xs text-fg-subtle">Líquido menos prejuízos</p>
+          </Card>
+        </FadeIn>
       </div>
 
-      <Card className="p-5">
+      <Card className="p-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-start gap-3">
             <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-elevated text-fg-muted">
@@ -270,7 +279,7 @@ export function ReportsView({
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card className="overflow-hidden">
           <CardHeader
             title="Vendas por marca"

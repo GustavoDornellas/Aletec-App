@@ -317,7 +317,7 @@ export function MercadoLivreView({
   const isConnected = Boolean(status?.connected);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Mercado Livre"
         description="Autenticação OAuth oficial, vínculo de anúncios com unidades e sincronização verificada de vendas e devoluções."
@@ -381,7 +381,7 @@ export function MercadoLivreView({
               {status.migrationPending ? (
                 <p className="rounded-lg border border-line bg-elevated px-3 py-2 text-xs text-fg">
                   1. Aplique a migration{' '}
-                  <code className="text-[#9cc0fb]">
+                  <code className="text-fg">
                     supabase/migrations/20261126203000_mercadolivre_integration.sql
                   </code>{' '}
                   no SQL Editor do Supabase.
@@ -393,7 +393,7 @@ export function MercadoLivreView({
                   <p className="font-semibold">
                     Variáveis ausentes no servidor (.env.local / Vercel):
                   </p>
-                  <p className="mt-1 font-mono text-[#9cc0fb]">
+                  <p className="mt-1 font-mono text-fg-muted">
                     {status.missingVars.join(', ')}
                   </p>
                 </div>
@@ -412,8 +412,8 @@ export function MercadoLivreView({
       ) : null}
 
       {status && status.configured && !status.migrationPending ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <Card className="p-5">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+          <Card className="p-6">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-fg-muted">Conta conectada</p>
               <Badge tone={isConnected ? 'success' : 'neutral'}>
@@ -444,18 +444,18 @@ export function MercadoLivreView({
             ) : null}
           </Card>
 
-          <Card className="p-5">
+          <Card className="p-6">
             <p className="text-xs font-medium text-fg-muted">Anúncios sincronizados</p>
-            <p className="tabular mt-2 text-2xl font-semibold text-fg">
+            <p className="tabular mt-3 text-2xl font-semibold text-fg">
               {formatNumber(status.listings?.total || 0)}
             </p>
-            <p className="mt-1 text-xs text-fg-subtle">
+            <p className="tabular mt-1.5 text-xs text-fg-subtle">
               {formatNumber(status.listings?.active || 0)} ativo(s) ·{' '}
               {formatNumber(status.listings?.linked || 0)} vinculado(s) ao estoque
             </p>
           </Card>
 
-          <Card className="space-y-3 p-5">
+          <Card className="space-y-3 p-6">
             <CopyField label="Endpoint de Webhook ativo" value={webhookUrl} />
             <p className="text-[11px] text-fg-subtle">
               Tópicos recomendados: <code>orders_v2</code>, <code>items</code> e <code>claims</code>.
@@ -671,7 +671,7 @@ export function MercadoLivreView({
                   >
                     <div className="min-w-0">
                       <p className="font-medium text-fg">
-                        <span className="font-mono text-[#9cc0fb]">{event.topic}</span> ·{' '}
+                        <span className="font-mono text-fg">{event.topic}</span> ·{' '}
                         <span className="font-mono text-fg-muted">{event.resource}</span>
                       </p>
                       <p className="mt-0.5 text-fg-subtle">

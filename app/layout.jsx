@@ -1,21 +1,38 @@
+import { Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/components/AuthProvider';
 import { ThemeProvider } from '@/components/ThemeProvider';
 
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-jetbrains-mono',
+  display: 'swap',
+});
+
 export const metadata = {
-  title: 'Aletec | Gestao comercial e estoque',
+  title: 'Aletec | Gestão comercial e estoque',
   description:
-    'Gestao de estoque, vendas, devolucoes e integracao com o Mercado Livre para placas eletronicas.',
+    'Gestão de estoque, vendas, devoluções e integração com o Mercado Livre para placas eletrônicas.',
 };
 
 export const viewport = {
-  themeColor: '#0c0e12',
+  themeColor: '#0a0a0a',
   colorScheme: 'dark',
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="pt-BR" className="dark" suppressHydrationWarning>
+    <html
+      lang="pt-BR"
+      className={`dark ${inter.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <body suppressHydrationWarning className="bg-canvas text-fg antialiased">
         <ThemeProvider>
           <AuthProvider>{children}</AuthProvider>

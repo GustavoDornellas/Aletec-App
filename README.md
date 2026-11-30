@@ -56,25 +56,8 @@ supabase/
 npm install
 ```
 
-### 2. Variáveis de ambiente
 
-Copie `.env.example` para `.env.local` e preencha:
-
-```env
-# Cliente / Publicas
-NEXT_PUBLIC_SUPABASE_URL="https://seu-projeto.supabase.co"
-NEXT_PUBLIC_SUPABASE_ANON_KEY="sua-anon-key"
-
-# Exclusivas de Backend (NUNCA exponha com NEXT_PUBLIC_)
-SUPABASE_SERVICE_ROLE_KEY="sua-service-role-key"
-ML_APP_ID="app-id-do-devcenter"
-ML_CLIENT_SECRET="client-secret-do-devcenter"
-ML_REDIRECT_URI="http://localhost:3000/api/mercadolivre/oauth/callback"
-ML_WEBHOOK_SECRET=""
-CRON_SECRET=""
-```
-
-### 3. Banco de dados (Supabase)
+### 2. Banco de dados (Supabase)
 
 Aplique as migrations da pasta `supabase/migrations/` em ordem cronológica no projeto Supabase, incluindo:
 
@@ -82,7 +65,7 @@ Aplique as migrations da pasta `supabase/migrations/` em ordem cronológica no p
 2. `20261126201500_harden_rls_policies.sql` (políticas RLS restritas a `authenticated`)
 3. `20261126203000_mercadolivre_integration.sql` (`ml_accounts`, `ml_listings` e `ml_webhook_events`)
 
-### 4. Comandos de desenvolvimento e validação
+### 3. Comandos de desenvolvimento e validação
 
 ```bash
 npm run dev     # Servidor de desenvolvimento
