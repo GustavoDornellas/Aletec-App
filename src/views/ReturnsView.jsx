@@ -2,14 +2,19 @@
 
 import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  Boxes,
   CheckCircle2,
   Pencil,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
+  Trash2,
   X,
   XCircle,
 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Badge, SegmentedControl } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, EmptyState, PageHeader } from '@/components/ui/Card';
@@ -20,21 +25,92 @@ import {
   getReturnStatusLabel,
   getReturnStatusTone,
   normalizeReturnStatus,
+  normalizeUnitStatus,
   RETURN_STATUS_CANCELED,
   RETURN_STATUS_CONFIRMED,
   RETURN_STATUS_REQUESTED,
+  UNIT_STATUS_RETURNED,
 } from '@/utils/produtoConstants';
 
 export function ReturnsView({
   returns = [],
   sales = [],
+  unitsByProduct = {},
+  orphanReturnedCount = 0,
+  onSyncLegacyReturns,
   onOpenReturn,
   onSaveReturn,
+  onRemoveReturn,
+  onReactivateUnit,
   onFeedback,
 }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
+  const [reactivatingUnitId, setReactivatingUnitId] = useState(null);
+  const [syncingLegacy, setSyncingLegacy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const unitById = useMemo(() => {
+    const map = new Map();
+    Object.values(unitsByProduct || {}).forEach((units) => {
+      (units || []).forEach((unit) => {
+        if (unit?.id) {
+          map.set(unit.id, unit);
+        }
+      });
+    });
+    return map;
+  }, [unitsByProduct]);
+
+  async function handleSyncLegacy() {
+    if (!onSyncLegacyReturns) {
+      return;
+    }
+
+    setSyncingLegacy(true);
+    const response = await onSyncLegacyReturns();
+    setSyncingLegacy(false);
+
+    onFeedback?.({
+      type: response.success ? 'success' : 'error',
+      message: response.success ? response.message : response.error?.message,
+    });
+  }
+
+  async function handleReactivate(unitId) {
+    if (!onReactivateUnit || !unitId) {
+      return;
+    }
+
+    setReactivatingUnitId(unitId);
+    const response = await onReactivateUnit(unitId);
+    setReactivatingUnitId(null);
+
+    onFeedback?.({
+      type: response.success ? 'success' : 'error',
+      message: response.success ? response.message : response.error?.message,
+    });
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget || !onRemoveReturn) {
+      return;
+    }
+
+    setIsDeleting(true);
+    const response = await onRemoveReturn(deleteTarget.id);
+    setIsDeleting(false);
+
+    if (!response.success) {
+      onFeedback?.({ type: 'error', message: response.error?.message });
+      return;
+    }
+
+    onFeedback?.({ type: 'success', message: response.message });
+    setDeleteTarget(null);
+  }
 
   const saleById = useMemo(
     () => new Map(sales.map((sale) => [sale.id, sale])),
@@ -104,6 +180,33 @@ export function ReturnsView({
           </Button>
         }
       />
+
+      {orphanReturnedCount > 0 ? (
+        <Card className="flex flex-col gap-4 border-warning/30 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-warning/25 bg-warning-soft text-warning">
+              <AlertTriangle size={15} aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-fg">
+                {formatNumber(orphanReturnedCount)} placa(s) marcada(s) como Devolvida no estoque sem registro em Devoluções
+              </p>
+              <p className="mt-0.5 text-xs text-fg-muted">
+                Sincronize em 1 clique para vincular o histórico comercial e exibir todas as devoluções nesta aba e no Dashboard.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="primary"
+            icon={RefreshCw}
+            loading={syncingLegacy}
+            onClick={handleSyncLegacy}
+            className="shrink-0"
+          >
+            Sincronizar {formatNumber(orphanReturnedCount)} devolução(ões)
+          </Button>
+        </Card>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
         <FadeIn delay={0}>
@@ -211,6 +314,13 @@ export function ReturnsView({
                   const sale = saleById.get(item.saleId);
                   const status = normalizeReturnStatus(item.status);
                   const isRequested = status === RETURN_STATUS_REQUESTED;
+                  const isConfirmed = status === RETURN_STATUS_CONFIRMED;
+                  const liveUnit = sale?.unitId ? unitById.get(sale.unitId) || sale?.unit : sale?.unit;
+                  const canReactivate =
+                    isConfirmed &&
+                    Boolean(liveUnit?.id) &&
+                    normalizeUnitStatus(liveUnit.status) === UNIT_STATUS_RETURNED &&
+                    Boolean(onReactivateUnit);
 
                   return (
                     <tr key={item.id} className="transition-colors hover:bg-white/[0.025]">
@@ -257,6 +367,17 @@ export function ReturnsView({
                       </td>
                       <td className="whitespace-nowrap px-5 py-3.5 text-right">
                         <div className="inline-flex items-center justify-end gap-1">
+                          {canReactivate ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              icon={Boxes}
+                              loading={reactivatingUnitId === liveUnit.id}
+                              onClick={() => handleReactivate(liveUnit.id)}
+                            >
+                              Voltar ao estoque
+                            </Button>
+                          ) : null}
                           {isRequested ? (
                             <>
                               <Button
@@ -291,6 +412,16 @@ export function ReturnsView({
                             title="Editar devolução"
                             onClick={() => onOpenReturn(item)}
                           />
+                          {onRemoveReturn ? (
+                            <Button
+                              size="icon-sm"
+                              variant="danger-ghost"
+                              icon={Trash2}
+                              aria-label="Excluir devolução"
+                              title="Excluir devolução"
+                              onClick={() => setDeleteTarget(item)}
+                            />
+                          ) : null}
                         </div>
                       </td>
                     </tr>
@@ -304,6 +435,16 @@ export function ReturnsView({
           </div>
         </Card>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        title="Excluir registro de devolução?"
+        description="Use a exclusão apenas para devoluções lançadas por engano. A venda original voltará a constar como concluída."
+        confirmLabel="Excluir devolução"
+        isLoading={isDeleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

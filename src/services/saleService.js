@@ -507,6 +507,207 @@ export async function createReturn(returnRecord) {
   }
 }
 
+export async function deleteReturn(returnId) {
+  try {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.from('returns').delete().eq('id', returnId);
+
+    if (error) {
+      return mapSaleError(error, 'Nao foi possivel excluir a devolucao.');
+    }
+
+    return createSuccessResponse(true, 'Devolucao excluida. A venda voltou a constar como ativa.');
+  } catch (error) {
+    return mapSaleError(error, 'Nao foi possivel excluir a devolucao.');
+  }
+}
+
+/**
+ * Sincroniza em lote as unidades marcadas como `Devolvida` no estoque que ainda nao
+ * possuem devolucao confirmada na ultima venda em `public.returns` (criando tambem a
+ * venda historica com -13% ML caso a unidade ainda nao possua linha em `public.sales`).
+ */
+export async function syncOrphanReturnedUnits(orphanItems = []) {
+  if (!Array.isArray(orphanItems) || orphanItems.length === 0) {
+    return createSuccessResponse({ syncedCount: 0 }, 'Nenhuma devolucao pendente para sincronizar.');
+  }
+
+  try {
+    const supabase = getSupabaseClient();
+    const [{ data: existingSales, error: salesError }, { data: existingReturns, error: returnsError }] =
+      await Promise.all([
+        supabase
+          .from('sales')
+          .select('id, unit_id, data_venda, created_at')
+          .order('data_venda', { ascending: false })
+          .order('created_at', { ascending: false }),
+        supabase.from('returns').select('id, sale_id, status'),
+      ]);
+
+    if (salesError) {
+      return mapSaleError(salesError, 'Nao foi possivel verificar as vendas existentes.');
+    }
+
+    if (returnsError) {
+      return mapSaleError(returnsError, 'Nao foi possivel verificar as devolucoes existentes.');
+    }
+
+    const returnBySaleId = new Map((existingReturns || []).map((row) => [row.sale_id, row]));
+    const latestSaleByUnitId = new Map();
+
+    (existingSales || []).forEach((row) => {
+      if (row.unit_id && !latestSaleByUnitId.has(row.unit_id)) {
+        latestSaleByUnitId.set(row.unit_id, row);
+      }
+    });
+
+    const itemsNeedingNewSale = [];
+    const itemsWithUnreturnedSale = [];
+    const returnIdsToConfirm = [];
+
+    orphanItems.forEach((item) => {
+      const unitId = item?.unit?.id;
+
+      if (!unitId) {
+        return;
+      }
+
+      const latestSale = latestSaleByUnitId.get(unitId);
+
+      if (!latestSale) {
+        itemsNeedingNewSale.push(item);
+        return;
+      }
+
+      const existingReturn = returnBySaleId.get(latestSale.id);
+
+      if (!existingReturn) {
+        itemsWithUnreturnedSale.push({ item, saleId: latestSale.id, saleDate: latestSale.data_venda });
+        return;
+      }
+
+      if (normalizeReturnStatus(existingReturn.status ?? RETURN_STATUS_CONFIRMED) !== RETURN_STATUS_CONFIRMED) {
+        returnIdsToConfirm.push(existingReturn.id);
+      }
+    });
+
+    if (
+      itemsNeedingNewSale.length === 0 &&
+      itemsWithUnreturnedSale.length === 0 &&
+      returnIdsToConfirm.length === 0
+    ) {
+      return createSuccessResponse({ syncedCount: 0 }, 'Todas as placas devolvidas ja estao sincronizadas.');
+    }
+
+    const returnsToInsert = [];
+
+    if (itemsNeedingNewSale.length > 0) {
+      const saleRows = itemsNeedingNewSale.map(({ unit, product }) => {
+        const gross = Math.max(0.01, Number(product?.price) || 0.01);
+        const net = calculateNetFromGross(gross);
+        const derivedDate = deriveUnitSaleDate(unit);
+
+        return {
+          unit_id: unit.id,
+          valor_vendido: gross,
+          valor_liquido: net,
+          data_venda: derivedDate,
+          previsao_recebimento: derivedDate,
+          data_recebimento: derivedDate,
+          observacao: 'Venda historica sincronizada junto da devolucao (-13% ML)',
+        };
+      });
+
+      let insertedSalesResult = await supabase
+        .from('sales')
+        .insert(saleRows)
+        .select('id, unit_id, data_venda');
+
+      if (insertedSalesResult.error && getMissingColumn(insertedSalesResult.error, OPTIONAL_SALE_COLUMNS)) {
+        const fallbackSaleRows = saleRows.map((row) =>
+          Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'previsao_recebimento'))
+        );
+        insertedSalesResult = await supabase
+          .from('sales')
+          .insert(fallbackSaleRows)
+          .select('id, unit_id, data_venda');
+      }
+
+      if (insertedSalesResult.error) {
+        return mapSaleError(
+          insertedSalesResult.error,
+          'Nao foi possivel criar as vendas historicas das placas devolvidas.'
+        );
+      }
+
+      (insertedSalesResult.data || []).forEach((saleRow) => {
+        returnsToInsert.push({
+          sale_id: saleRow.id,
+          status: RETURN_STATUS_CONFIRMED,
+          teve_custo: false,
+          valor_prejuizo: 0,
+          motivo: 'Devolução sincronizada a partir do estoque',
+          observacao: null,
+          data_devolucao: saleRow.data_venda || todayKey(),
+        });
+      });
+    }
+
+    itemsWithUnreturnedSale.forEach(({ item, saleId, saleDate }) => {
+      const derivedDate = deriveUnitSaleDate(item.unit);
+      const returnDate = saleDate && derivedDate < saleDate ? saleDate : derivedDate;
+
+      returnsToInsert.push({
+        sale_id: saleId,
+        status: RETURN_STATUS_CONFIRMED,
+        teve_custo: false,
+        valor_prejuizo: 0,
+        motivo: 'Devolução sincronizada a partir do estoque',
+        observacao: null,
+        data_devolucao: returnDate,
+      });
+    });
+
+    let insertedCount = 0;
+
+    if (returnsToInsert.length > 0) {
+      let insertReturnsResult = await supabase.from('returns').insert(returnsToInsert).select('id');
+
+      if (insertReturnsResult.error && getMissingColumn(insertReturnsResult.error, OPTIONAL_RETURN_COLUMNS)) {
+        const fallbackReturns = returnsToInsert.map((row) =>
+          Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'status'))
+        );
+        insertReturnsResult = await supabase.from('returns').insert(fallbackReturns).select('id');
+      }
+
+      if (insertReturnsResult.error) {
+        return mapSaleError(insertReturnsResult.error, 'Nao foi possivel sincronizar as devolucoes do estoque.');
+      }
+
+      insertedCount = insertReturnsResult.data?.length || returnsToInsert.length;
+    }
+
+    if (returnIdsToConfirm.length > 0) {
+      const { error: confirmError } = await supabase
+        .from('returns')
+        .update({ status: RETURN_STATUS_CONFIRMED })
+        .in('id', returnIdsToConfirm);
+
+      if (confirmError && !getMissingColumn(confirmError, OPTIONAL_RETURN_COLUMNS)) {
+        return mapSaleError(confirmError, 'Nao foi possivel confirmar as devolucoes pendentes.');
+      }
+    }
+
+    const syncedCount = insertedCount + returnIdsToConfirm.length;
+    return createSuccessResponse(
+      { syncedCount },
+      `${syncedCount} devolucao(oes) sincronizada(s) a partir do estoque.`
+    );
+  } catch (error) {
+    return mapSaleError(error, 'Nao foi possivel sincronizar as devolucoes do estoque.');
+  }
+}
+
 export async function updateReturn(returnId, returnRecord) {
   try {
     const supabase = getSupabaseClient();

@@ -23,15 +23,22 @@ const STATUS_HELP = {
 function saleLabel(sale) {
   const product = sale.product ? `${sale.product.brand} ${sale.product.pn}` : 'Produto';
   const sn = sale.unit?.sn ? ` — SN ${sale.unit.sn}` : '';
-  const suffix = sale.isOrphanSold ? ' (Estoque vendido)' : '';
+  const suffix = sale.isOrphanReturned
+    ? ' (Estoque devolvido)'
+    : sale.isOrphanSold
+      ? ' (Estoque vendido)'
+      : '';
   return `${product}${sn} · ${formatDate(sale.saleDate)} · ${formatCurrency(sale.soldValue)}${suffix}`;
 }
 
 function ReturnForm({ returnRecord, initialSaleId, saleOptions, onClose, onSave, onFeedback }) {
   const isEditing = Boolean(returnRecord?.id);
+  const initialRelatedSale = saleOptions.find((sale) => sale.id === (returnRecord?.saleId || initialSaleId));
   const [form, setForm] = useState(() => ({
     saleId: returnRecord?.saleId || initialSaleId || '',
-    status: returnRecord?.status || RETURN_STATUS_REQUESTED,
+    status:
+      returnRecord?.status ||
+      (initialRelatedSale?.isOrphanReturned ? RETURN_STATUS_CONFIRMED : RETURN_STATUS_REQUESTED),
     returnDate: returnRecord?.returnDate?.slice(0, 10) || todayKey(),
     reason: returnRecord?.reason || '',
     hadCost: Boolean(returnRecord?.hadCost),
@@ -41,6 +48,7 @@ function ReturnForm({ returnRecord, initialSaleId, saleOptions, onClose, onSave,
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const relatedSale = saleOptions.find((sale) => sale.id === form.saleId);
+  const isOrphanOption = Boolean(relatedSale?.isOrphanSold || relatedSale?.isOrphanReturned);
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -54,8 +62,8 @@ function ReturnForm({ returnRecord, initialSaleId, saleOptions, onClose, onSave,
     const response = await onSave({
       ...form,
       id: returnRecord?.id,
-      orphanUnit: relatedSale?.isOrphanSold ? relatedSale.orphanUnit : null,
-      orphanGrossValue: relatedSale?.isOrphanSold ? relatedSale.orphanGrossValue : null,
+      orphanUnit: isOrphanOption ? relatedSale.orphanUnit : null,
+      orphanGrossValue: isOrphanOption ? relatedSale.orphanGrossValue : null,
     });
     setIsSubmitting(false);
 

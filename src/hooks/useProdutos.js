@@ -19,9 +19,11 @@ import {
   confirmSaleReceipt,
   createReturn,
   createSale,
+  deleteReturn,
   deleteSale,
   listReturns,
   listSales,
+  syncOrphanReturnedUnits,
   syncOrphanSoldUnits,
   updateReturn,
   updateSale,
@@ -36,10 +38,15 @@ import {
   updateUnidadeSerial,
   updateUnidadeStatus,
 } from '@/services/unidadeService';
-import { getOrphanSoldUnits } from '@/utils/analytics';
+import { getOrphanReturnedUnits, getOrphanSoldUnits } from '@/utils/analytics';
 import { mapCsvRowToPayload } from '@/utils/csv';
 import { buildUnitsByProduct, createInventorySummary, enrichProducts } from '@/utils/inventory';
-import { normalizeUnitStatus, UNIT_STATUS_SOLD } from '@/utils/produtoConstants';
+import {
+  normalizeUnitStatus,
+  UNIT_STATUS_IN_STOCK,
+  UNIT_STATUS_RETURNED,
+  UNIT_STATUS_SOLD,
+} from '@/utils/produtoConstants';
 
 export function useProdutos() {
   const [products, setProducts] = useState([]);
@@ -221,15 +228,23 @@ export function useProdutos() {
       return response;
     }
 
-    // Se a unidade foi salva manualmente com status `Vendida`, garante o registro em `sales` (-13% ML).
-    if (normalizeUnitStatus(unit.status) === UNIT_STATUS_SOLD) {
+    // Se a unidade foi salva manualmente com status `Vendida` ou `Devolvida`,
+    // garante os registros correspondentes em `sales` / `returns`.
+    const normalizedSavedStatus = normalizeUnitStatus(unit.status);
+
+    if (normalizedSavedStatus === UNIT_STATUS_SOLD || normalizedSavedStatus === UNIT_STATUS_RETURNED) {
       const targetProduct = products.find((item) => item.id === unit.productId);
       const savedUnits = Array.isArray(response.data) ? response.data : [response.data].filter(Boolean);
+      const items = targetProduct
+        ? savedUnits.map((savedUnit) => ({ unit: savedUnit, product: targetProduct }))
+        : [];
 
-      if (targetProduct && savedUnits.length > 0) {
-        await syncOrphanSoldUnits(
-          savedUnits.map((savedUnit) => ({ unit: savedUnit, product: targetProduct }))
-        );
+      if (items.length > 0) {
+        if (normalizedSavedStatus === UNIT_STATUS_SOLD) {
+          await syncOrphanSoldUnits(items);
+        } else {
+          await syncOrphanReturnedUnits(items);
+        }
       }
     }
 
@@ -400,13 +415,80 @@ export function useProdutos() {
     );
   }
 
+  function removeReturn(returnId) {
+    return runAndReload(() => deleteReturn(returnId));
+  }
+
+  async function reactivateReturnedUnit(unitId, targetStatus = UNIT_STATUS_IN_STOCK) {
+    const response = await updateUnidadeStatus(unitId, targetStatus);
+
+    if (!response.success) {
+      return response;
+    }
+
+    await loadInventory({ keepScreen: true });
+    return {
+      ...response,
+      message: 'Placa devolvida reativada em estoque com sucesso.',
+    };
+  }
+
   const orphanSoldUnits = useMemo(
     () => getOrphanSoldUnits(products, unitsByProduct, sales, returns),
     [products, returns, sales, unitsByProduct]
   );
 
+  const orphanReturnedUnits = useMemo(
+    () => getOrphanReturnedUnits(products, unitsByProduct, sales, returns),
+    [products, returns, sales, unitsByProduct]
+  );
+
   function syncLegacySales() {
     return runAndReload(() => syncOrphanSoldUnits(orphanSoldUnits));
+  }
+
+  function syncLegacyReturns() {
+    return runAndReload(() => syncOrphanReturnedUnits(orphanReturnedUnits));
+  }
+
+  function syncAllLegacyRecords() {
+    return runAndReload(async () => {
+      let soldCount = 0;
+      let returnedCount = 0;
+
+      if (orphanSoldUnits.length > 0) {
+        const salesRes = await syncOrphanSoldUnits(orphanSoldUnits);
+        if (!salesRes.success) {
+          return salesRes;
+        }
+        soldCount = salesRes.data?.syncedCount || 0;
+      }
+
+      if (orphanReturnedUnits.length > 0) {
+        const returnsRes = await syncOrphanReturnedUnits(orphanReturnedUnits);
+        if (!returnsRes.success) {
+          return returnsRes;
+        }
+        returnedCount = returnsRes.data?.syncedCount || 0;
+      }
+
+      const parts = [];
+      if (soldCount > 0) {
+        parts.push(`${soldCount} venda(s) (-13% ML)`);
+      }
+      if (returnedCount > 0) {
+        parts.push(`${returnedCount} devolução(ões)`);
+      }
+
+      return {
+        success: true,
+        data: { soldCount, returnedCount },
+        message:
+          parts.length > 0
+            ? `Sincronização concluída: ${parts.join(' e ')}.`
+            : 'Todos os registros do estoque já estão sincronizados.',
+      };
+    });
   }
 
   const summary = useMemo(
@@ -421,6 +503,7 @@ export function useProdutos() {
     sales,
     returns,
     orphanSoldUnits,
+    orphanReturnedUnits,
     summary,
     error,
     loading,
@@ -442,6 +525,10 @@ export function useProdutos() {
     markSaleReceived,
     removeSale,
     saveReturn,
+    removeReturn,
+    reactivateReturnedUnit,
     syncLegacySales,
+    syncLegacyReturns,
+    syncAllLegacyRecords,
   };
 }

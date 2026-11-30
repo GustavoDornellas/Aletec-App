@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  Boxes,
   ChevronDown,
   MapPin,
   Package,
@@ -24,6 +25,7 @@ import {
   normalizeUnitStatus,
   UNIT_STATUS_ANNOUNCED,
   UNIT_STATUS_IN_STOCK,
+  UNIT_STATUS_RETURNED,
   UNIT_STATUS_SOLD,
 } from '@/utils/produtoConstants';
 
@@ -45,6 +47,7 @@ export function InventoryList({
   onDeleteUnit,
   onEditProduct,
   onEditUnit,
+  onReactivateUnit,
   onSellUnit,
   onReturnUnit,
   onPreviewImage,
@@ -306,6 +309,30 @@ export function InventoryList({
                                   >
                                     Devolução
                                   </Button>
+                                ) : null}
+                                {normalizeUnitStatus(unit.status) === UNIT_STATUS_RETURNED ? (
+                                  <>
+                                    {onReactivateUnit ? (
+                                      <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        icon={Boxes}
+                                        onClick={() => onReactivateUnit(unit)}
+                                      >
+                                        Voltar ao estoque
+                                      </Button>
+                                    ) : null}
+                                    {onReturnUnit ? (
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        icon={RotateCcw}
+                                        onClick={() => onReturnUnit(unit, product)}
+                                      >
+                                        Ver devolução
+                                      </Button>
+                                    ) : null}
+                                  </>
                                 ) : null}
                                 <Button
                                   size="sm"

@@ -35,6 +35,7 @@ export function InventoryView({
   onRemoveUnit = async () => ({ success: false, error: { message: 'Remoção indisponível.' } }),
   onSaveProduct = async () => ({ success: false, error: { message: 'Salvamento indisponível.' } }),
   onSaveUnit = async () => ({ success: false, error: { message: 'Salvamento indisponível.' } }),
+  onReactivateUnit,
   onSellUnit,
   onReturnUnit,
 }) {
@@ -287,6 +288,17 @@ export function InventoryView({
           setSelectedUnit(unit);
           setIsUnitModalOpen(true);
         }}
+        onReactivateUnit={
+          onReactivateUnit
+            ? async (unit) => {
+                const response = await onReactivateUnit(unit.id);
+                notify({
+                  type: response.success ? 'success' : 'error',
+                  message: response.success ? response.message : response.error?.message,
+                });
+              }
+            : undefined
+        }
         onSellUnit={onSellUnit}
         onReturnUnit={onReturnUnit}
         onPreviewImage={setPreviewImage}

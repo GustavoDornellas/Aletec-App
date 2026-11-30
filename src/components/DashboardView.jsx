@@ -146,6 +146,7 @@ export function DashboardView({
   sales = [],
   returns = [],
   orphanSoldCount = 0,
+  orphanReturnedCount = 0,
   onSyncLegacySales,
   onFeedback,
   summary,
@@ -155,6 +156,18 @@ export function DashboardView({
   const [metric, setMetric] = useState('revenue');
   const [period, setPeriod] = useState('30d');
   const [syncingLegacy, setSyncingLegacy] = useState(false);
+  const totalOrphanCount = orphanSoldCount + orphanReturnedCount;
+
+  const orphanSummaryText = useMemo(() => {
+    const parts = [];
+    if (orphanSoldCount > 0) {
+      parts.push(`${formatNumber(orphanSoldCount)} venda(s)`);
+    }
+    if (orphanReturnedCount > 0) {
+      parts.push(`${formatNumber(orphanReturnedCount)} devolução(ões)`);
+    }
+    return parts.join(' e ');
+  }, [orphanReturnedCount, orphanSoldCount]);
 
   async function handleSyncLegacy() {
     if (!onSyncLegacySales) {
@@ -214,7 +227,7 @@ export function DashboardView({
         }
       />
 
-      {orphanSoldCount > 0 ? (
+      {totalOrphanCount > 0 ? (
         <Card className="flex flex-col gap-4 border-warning/30 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-warning/25 bg-warning-soft text-warning">
@@ -222,10 +235,10 @@ export function DashboardView({
             </span>
             <div>
               <p className="text-sm font-semibold text-fg">
-                {formatNumber(orphanSoldCount)} placa(s) marcada(s) como Vendida sem registro em Vendas
+                {orphanSummaryText} no estoque sem registro completo em Vendas / Devoluções
               </p>
               <p className="mt-0.5 text-xs text-fg-muted">
-                Sincronize em 1 clique para lançar no histórico financeiro com desconto de 13% do Mercado Livre e liberar devoluções.
+                Sincronize em 1 clique para atualizar o histórico financeiro (com desconto de 13% do Mercado Livre) e os indicadores de devolução.
               </p>
             </div>
           </div>
@@ -236,7 +249,7 @@ export function DashboardView({
             onClick={handleSyncLegacy}
             className="shrink-0"
           >
-            Sincronizar {formatNumber(orphanSoldCount)} venda(s) (-13% ML)
+            Sincronizar {orphanSummaryText}
           </Button>
         </Card>
       ) : null}

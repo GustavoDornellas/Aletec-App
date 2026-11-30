@@ -5,6 +5,7 @@ import {
   RETURN_STATUS_REQUESTED,
   UNIT_STATUS_ANNOUNCED,
   UNIT_STATUS_IN_STOCK,
+  UNIT_STATUS_RETURNED,
   UNIT_STATUS_SOLD,
   UNIT_STATUS_OPTIONS,
   getUnitStatusLabel,
@@ -351,6 +352,34 @@ export function getOrphanSoldUnits(products, unitsByProduct, sales = [], returns
   );
 }
 
+/**
+ * Unidades marcadas como Devolvida em `units` cuja ultima venda ainda nao possui
+ * devolucao confirmada em `returns` (ex.: placas marcadas como devolvidas antes de `returns`).
+ */
+export function getOrphanReturnedUnits(products, unitsByProduct, sales = [], returns = []) {
+  const returnBySaleId = buildReturnBySaleId(returns);
+  const latestSaleByUnitId = new Map();
+
+  (Array.isArray(sales) ? sales : []).forEach((sale) => {
+    if (sale?.unitId && !latestSaleByUnitId.has(sale.unitId)) {
+      latestSaleByUnitId.set(sale.unitId, sale);
+    }
+  });
+
+  return (products || []).flatMap((product) =>
+    (unitsByProduct[product.id] || [])
+      .filter((unit) => {
+        if (normalizeUnitStatus(unit.status) !== UNIT_STATUS_RETURNED) {
+          return false;
+        }
+
+        const latestSale = latestSaleByUnitId.get(unit.id);
+        return !latestSale || !isReturnConfirmed(returnBySaleId.get(latestSale.id));
+      })
+      .map((unit) => ({ unit, product, isOrphanReturned: true }))
+  );
+}
+
 /** Unidades que podem receber lancamento de venda (disponiveis + vendidas sem registro em `sales`). */
 export function getSellableUnits(products, unitsByProduct, sales = [], returns = []) {
   const availableOptions = (products || []).flatMap((product) =>
@@ -363,7 +392,7 @@ export function getSellableUnits(products, unitsByProduct, sales = [], returns =
 }
 
 /** Alertas reais para o painel de notificacoes. */
-export function buildNotifications(sales, returns, orphanSoldCount = 0) {
+export function buildNotifications(sales, returns, orphanSoldCount = 0, orphanReturnedCount = 0) {
   const today = startOfToday();
   const returnBySaleId = buildReturnBySaleId(returns);
   const notifications = [];
@@ -375,6 +404,16 @@ export function buildNotifications(sales, returns, orphanSoldCount = 0) {
       title: `${orphanSoldCount} placa(s) vendida(s) sem lançamento em Vendas`,
       description: 'Sincronize em 1 clique na aba Vendas ou no Dashboard.',
       view: 'sales',
+    });
+  }
+
+  if (orphanReturnedCount > 0) {
+    notifications.push({
+      id: 'orphan-returned-units',
+      tone: 'warning',
+      title: `${orphanReturnedCount} placa(s) devolvida(s) sem lançamento em Devoluções`,
+      description: 'Sincronize em 1 clique na aba Devoluções ou no Dashboard.',
+      view: 'returns',
     });
   }
 
