@@ -6,9 +6,15 @@ import { getSupabaseClient } from '@/services/supabaseClient';
 
 const AuthContext = createContext(undefined);
 
+function hasSupabaseConfig() {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  );
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(hasSupabaseConfig);
 
   async function login(email, password) {
     const response = await signInWithPassword({ email, password });
@@ -31,6 +37,10 @@ export function AuthProvider({ children }) {
   }
 
   useEffect(() => {
+    if (!hasSupabaseConfig()) {
+      return undefined;
+    }
+
     const supabase = getSupabaseClient();
 
     function syncSession(session) {
@@ -38,9 +48,14 @@ export function AuthProvider({ children }) {
       setLoading(false);
     }
 
-    void supabase.auth.getSession().then(({ data }) => {
-      syncSession(data.session);
-    });
+    void supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        syncSession(data?.session ?? null);
+      })
+      .catch(() => {
+        setLoading(false);
+      });
 
     const {
       data: { subscription },
