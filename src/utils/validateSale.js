@@ -1,3 +1,5 @@
+import { DEFAULT_ML_FEE_RATE } from '@/utils/produtoConstants';
+
 function isValidDateKey(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(String(value ?? '')) &&
     !Number.isNaN(new Date(`${value}T00:00:00`).getTime());
@@ -20,6 +22,27 @@ export function parseMoney(value) {
   }
 
   return Number.parseFloat(raw);
+}
+
+/** Calcula o valor liquido descontando a taxa padrao do Mercado Livre (13%). */
+export function calculateNetFromGross(grossValue, feeRate = DEFAULT_ML_FEE_RATE) {
+  const numericGross = parseMoney(grossValue);
+
+  if (!Number.isFinite(numericGross) || numericGross <= 0) {
+    return 0;
+  }
+
+  return Math.round(numericGross * (1 - feeRate) * 100) / 100;
+}
+
+export function formatMoneyInput(value) {
+  const numericValue = Number(value);
+
+  if (!Number.isFinite(numericValue) || numericValue < 0) {
+    return '';
+  }
+
+  return numericValue.toFixed(2).replace('.', ',');
 }
 
 export function validateSale(sale) {

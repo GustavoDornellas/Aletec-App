@@ -2,10 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Pencil,
   Plus,
   Receipt,
+  RefreshCw,
   RotateCcw,
   Search,
   Store,
@@ -40,19 +42,37 @@ const SITUATION_FILTERS = [
 export function SalesView({
   sales = [],
   returns = [],
+  orphanSoldCount = 0,
+  onSyncLegacySales,
   onOpenSale,
   onOpenReturn,
   onMarkReceived,
   onRemoveSale,
   onFeedback,
 }) {
-  const [periodPreset, setPeriodPreset] = useState('month');
+  const [periodPreset, setPeriodPreset] = useState('all');
   const [customRange, setCustomRange] = useState({ from: '', to: '' });
   const [situationFilter, setSituationFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [confirmingId, setConfirmingId] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [syncingLegacy, setSyncingLegacy] = useState(false);
+
+  async function handleSyncLegacy() {
+    if (!onSyncLegacySales) {
+      return;
+    }
+
+    setSyncingLegacy(true);
+    const response = await onSyncLegacySales();
+    setSyncingLegacy(false);
+
+    onFeedback?.({
+      type: response.success ? 'success' : 'error',
+      message: response.success ? response.message : response.error?.message,
+    });
+  }
 
   const returnBySaleId = useMemo(() => buildReturnBySaleId(returns), [returns]);
   const activeRange = useMemo(
@@ -139,6 +159,33 @@ export function SalesView({
           </Button>
         }
       />
+
+      {orphanSoldCount > 0 ? (
+        <Card className="flex flex-col gap-4 border-warning/30 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-warning/25 bg-warning-soft text-warning">
+              <AlertTriangle size={15} aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-fg">
+                {formatNumber(orphanSoldCount)} placa(s) marcada(s) como Vendida no estoque sem lançamento financeiro
+              </p>
+              <p className="mt-0.5 text-xs text-fg-muted">
+                Importe para a aba Vendas aplicando automaticamente o valor líquido com desconto de 13% do Mercado Livre.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="primary"
+            icon={RefreshCw}
+            loading={syncingLegacy}
+            onClick={handleSyncLegacy}
+            className="shrink-0"
+          >
+            Sincronizar {formatNumber(orphanSoldCount)} venda(s) (-13% ML)
+          </Button>
+        </Card>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
         {[

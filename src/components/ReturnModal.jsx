@@ -23,7 +23,8 @@ const STATUS_HELP = {
 function saleLabel(sale) {
   const product = sale.product ? `${sale.product.brand} ${sale.product.pn}` : 'Produto';
   const sn = sale.unit?.sn ? ` — SN ${sale.unit.sn}` : '';
-  return `${product}${sn} · ${formatDate(sale.saleDate)} · ${formatCurrency(sale.soldValue)}`;
+  const suffix = sale.isOrphanSold ? ' (Estoque vendido)' : '';
+  return `${product}${sn} · ${formatDate(sale.saleDate)} · ${formatCurrency(sale.soldValue)}${suffix}`;
 }
 
 function ReturnForm({ returnRecord, initialSaleId, saleOptions, onClose, onSave, onFeedback }) {
@@ -50,7 +51,12 @@ function ReturnForm({ returnRecord, initialSaleId, saleOptions, onClose, onSave,
     setIsSubmitting(true);
     setErrors({});
 
-    const response = await onSave({ ...form, id: returnRecord?.id });
+    const response = await onSave({
+      ...form,
+      id: returnRecord?.id,
+      orphanUnit: relatedSale?.isOrphanSold ? relatedSale.orphanUnit : null,
+      orphanGrossValue: relatedSale?.isOrphanSold ? relatedSale.orphanGrossValue : null,
+    });
     setIsSubmitting(false);
 
     if (!response.success) {

@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   Receipt,
+  RotateCcw,
   Trash2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
@@ -23,6 +24,7 @@ import {
   normalizeUnitStatus,
   UNIT_STATUS_ANNOUNCED,
   UNIT_STATUS_IN_STOCK,
+  UNIT_STATUS_SOLD,
 } from '@/utils/produtoConstants';
 
 function canSellUnit(unit) {
@@ -44,6 +46,7 @@ export function InventoryList({
   onEditProduct,
   onEditUnit,
   onSellUnit,
+  onReturnUnit,
   onPreviewImage,
   onToggleExpanded,
 }) {
@@ -292,6 +295,16 @@ export function InventoryList({
                                     onClick={() => onSellUnit(unit, product)}
                                   >
                                     Registrar venda
+                                  </Button>
+                                ) : null}
+                                {normalizeUnitStatus(unit.status) === UNIT_STATUS_SOLD && onReturnUnit ? (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    icon={RotateCcw}
+                                    onClick={() => onReturnUnit(unit, product)}
+                                  >
+                                    Devolução
                                   </Button>
                                 ) : null}
                                 <Button

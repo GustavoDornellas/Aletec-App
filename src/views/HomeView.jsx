@@ -13,7 +13,12 @@ import { SaleModal } from '@/components/SaleModal';
 import { Skeleton } from '@/components/ui/Card';
 import { useProdutos } from '@/hooks/useProdutos';
 import { getMercadoLivreStatus } from '@/services/mercadoLivreService';
-import { buildNotifications, getSellableUnits } from '@/utils/analytics';
+import {
+  buildNotifications,
+  buildReturnBySaleId,
+  getSellableUnits,
+  isReturnConfirmed,
+} from '@/utils/analytics';
 import { cn } from '@/utils/cn';
 import { InventoryView } from '@/views/InventoryView';
 import { MercadoLivreView } from '@/views/MercadoLivreView';
@@ -162,28 +167,65 @@ export function HomePageContent() {
   }, []);
 
   const notifications = useMemo(
-    () => buildNotifications(inventory.sales, inventory.returns),
-    [inventory.returns, inventory.sales]
+    () => buildNotifications(inventory.sales, inventory.returns, inventory.orphanSoldUnits.length),
+    [inventory.orphanSoldUnits.length, inventory.returns, inventory.sales]
   );
 
   const sellableUnits = useMemo(() => {
-    const options = getSellableUnits(inventory.products, inventory.unitsByProduct);
+    const options = getSellableUnits(
+      inventory.products,
+      inventory.unitsByProduct,
+      inventory.sales,
+      inventory.returns
+    );
     return options.sort((first, second) =>
       `${first.product.brand} ${first.product.pn}`.localeCompare(`${second.product.brand} ${second.product.pn}`, 'pt-BR')
     );
-  }, [inventory.products, inventory.unitsByProduct]);
+  }, [inventory.products, inventory.returns, inventory.sales, inventory.unitsByProduct]);
 
   const returnSaleOptions = useMemo(() => {
     const salesWithReturn = new Set(inventory.returns.map((item) => item.saleId));
-    return inventory.sales.filter(
-      (sale) => !salesWithReturn.has(sale.id) || sale.id === returnModal.returnRecord?.saleId || sale.id === returnModal.saleId
+    const registeredOptions = inventory.sales.filter(
+      (sale) =>
+        !salesWithReturn.has(sale.id) ||
+        sale.id === returnModal.returnRecord?.saleId ||
+        sale.id === returnModal.saleId
     );
-  }, [inventory.returns, inventory.sales, returnModal.returnRecord, returnModal.saleId]);
+
+    const orphanOptions = inventory.orphanSoldUnits.map(({ unit, product }) => ({
+      id: `orphan:${unit.id}`,
+      unitId: unit.id,
+      isOrphanSold: true,
+      orphanUnit: unit,
+      orphanGrossValue: product.price || 0,
+      soldValue: product.price || 0,
+      saleDate: String(unit.updatedAt || unit.createdAt || '').slice(0, 10),
+      unit,
+      product,
+    }));
+
+    return [...registeredOptions, ...orphanOptions];
+  }, [inventory.orphanSoldUnits, inventory.returns, inventory.sales, returnModal.returnRecord, returnModal.saleId]);
 
   const modalActions = {
     openSale: (sale = null, unitId = '') => setSaleModal({ isOpen: true, sale, unitId }),
     openReturn: (returnRecord = null, saleId = '') => setReturnModal({ isOpen: true, returnRecord, saleId }),
   };
+
+  function handleReturnFromUnit(unit) {
+    const returnBySaleId = buildReturnBySaleId(inventory.returns);
+    const activeSale = inventory.sales.find(
+      (sale) => sale.unitId === unit.id && !isReturnConfirmed(returnBySaleId.get(sale.id))
+    );
+
+    if (activeSale) {
+      const existingReturn = returnBySaleId.get(activeSale.id) || null;
+      modalActions.openReturn(existingReturn, activeSale.id);
+      return;
+    }
+
+    modalActions.openReturn(null, `orphan:${unit.id}`);
+  }
 
   if (authLoading) {
     return (
@@ -228,12 +270,15 @@ export function HomePageContent() {
             onSaveProduct={inventory.saveProduct}
             onSaveUnit={inventory.saveUnit}
             onSellUnit={(unit) => modalActions.openSale(null, unit.id)}
+            onReturnUnit={handleReturnFromUnit}
           />
         );
       case 'sales':
         return (
           <SalesView
             {...commonProps}
+            orphanSoldCount={inventory.orphanSoldUnits.length}
+            onSyncLegacySales={inventory.syncLegacySales}
             onOpenSale={modalActions.openSale}
             onOpenReturn={modalActions.openReturn}
             onMarkReceived={inventory.markSaleReceived}
@@ -257,6 +302,8 @@ export function HomePageContent() {
         return (
           <DashboardView
             {...commonProps}
+            orphanSoldCount={inventory.orphanSoldUnits.length}
+            onSyncLegacySales={inventory.syncLegacySales}
             summary={inventory.summary}
             mlStatus={mlStatus}
             onNavigate={navigate}

@@ -6,8 +6,9 @@ import {
   RETURN_STATUS_CONFIRMED,
   SALE_ORIGIN_MANUAL,
 } from '@/utils/produtoConstants';
+import { toDateKey, todayKey } from '@/utils/format';
 import { createErrorResponse, createSuccessResponse } from '@/utils/serviceResponse';
-import { validateReturn, validateSale } from '@/utils/validateSale';
+import { calculateNetFromGross, validateReturn, validateSale } from '@/utils/validateSale';
 
 /*
  * Colunas introduzidas pela migration 20261126200000_evolve_sales_and_returns.sql.
@@ -352,12 +353,153 @@ async function saveReturnRecord(operation, returnRecord, fallbackMessage) {
   return createSuccessResponse(mapReturn(data), 'Devolucao salva com sucesso.');
 }
 
+function deriveUnitSaleDate(unit, maxDateKey = null) {
+  const rawTimestamp = unit?.updatedAt || unit?.createdAt;
+  let dateKey = todayKey();
+
+  if (rawTimestamp) {
+    const parsed = new Date(rawTimestamp);
+
+    if (!Number.isNaN(parsed.getTime())) {
+      dateKey = toDateKey(parsed);
+    }
+  }
+
+  if (maxDateKey && dateKey > maxDateKey) {
+    return maxDateKey;
+  }
+
+  return dateKey;
+}
+
+/**
+ * Sincroniza em lote as unidades marcadas como `Vendida` no estoque que ainda nao
+ * possuem registro ativo em `public.sales`, aplicando -13% (taxa padrao ML) no liquido.
+ */
+export async function syncOrphanSoldUnits(orphanItems = []) {
+  if (!Array.isArray(orphanItems) || orphanItems.length === 0) {
+    return createSuccessResponse({ syncedCount: 0 }, 'Nenhuma venda pendente para sincronizar.');
+  }
+
+  try {
+    const supabase = getSupabaseClient();
+    const [{ data: existingSales, error: salesError }, { data: existingReturns, error: returnsError }] =
+      await Promise.all([
+        supabase.from('sales').select('id, unit_id'),
+        supabase.from('returns').select('sale_id, status'),
+      ]);
+
+    if (salesError) {
+      return mapSaleError(salesError, 'Nao foi possivel verificar as vendas existentes.');
+    }
+
+    if (returnsError) {
+      return mapSaleError(returnsError, 'Nao foi possivel verificar as devolucoes existentes.');
+    }
+
+    const confirmedReturnSaleIds = new Set(
+      (existingReturns || [])
+        .filter((row) => normalizeReturnStatus(row.status ?? RETURN_STATUS_CONFIRMED) === RETURN_STATUS_CONFIRMED)
+        .map((row) => row.sale_id)
+    );
+
+    const activeUnitIds = new Set(
+      (existingSales || [])
+        .filter((row) => !confirmedReturnSaleIds.has(row.id))
+        .map((row) => row.unit_id)
+    );
+
+    const pendingItems = orphanItems.filter(
+      (item) => item?.unit?.id && !activeUnitIds.has(item.unit.id)
+    );
+
+    if (pendingItems.length === 0) {
+      return createSuccessResponse({ syncedCount: 0 }, 'Todas as placas vendidas ja estao sincronizadas.');
+    }
+
+    const rows = pendingItems.map(({ unit, product }) => {
+      const gross = Math.max(0.01, Number(product?.price) || 0.01);
+      const net = calculateNetFromGross(gross);
+      const saleDate = deriveUnitSaleDate(unit);
+
+      return {
+        unit_id: unit.id,
+        valor_vendido: gross,
+        valor_liquido: net,
+        data_venda: saleDate,
+        previsao_recebimento: saleDate,
+        data_recebimento: saleDate,
+        observacao: 'Sincronizada a partir do estoque (-13% ML)',
+      };
+    });
+
+    let includeExpected = true;
+    let insertResult = await supabase.from('sales').insert(rows).select('id');
+
+    if (insertResult.error && getMissingColumn(insertResult.error, OPTIONAL_SALE_COLUMNS)) {
+      includeExpected = false;
+      const fallbackRows = rows.map((row) =>
+        Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'previsao_recebimento'))
+      );
+      insertResult = await supabase.from('sales').insert(fallbackRows).select('id');
+    }
+
+    if (insertResult.error) {
+      return mapSaleError(insertResult.error, 'Nao foi possivel sincronizar as placas vendidas.');
+    }
+
+    const syncedCount = insertResult.data?.length || rows.length;
+    return createSuccessResponse(
+      { syncedCount, includeExpected },
+      `${syncedCount} venda(s) sincronizada(s) com desconto padrao de 13% no valor liquido.`
+    );
+  } catch (error) {
+    return mapSaleError(error, 'Nao foi possivel sincronizar as placas vendidas.');
+  }
+}
+
 export async function createReturn(returnRecord) {
   try {
     const supabase = getSupabaseClient();
+    let resolvedSaleId = String(returnRecord.saleId ?? '').trim();
+
+    // Caso a devolucao seja aberta sobre uma placa Vendida antiga ainda sem linha em `sales`,
+    // cria primeiro o registro historico da venda preservando a rastreabilidade.
+    if (resolvedSaleId.startsWith('orphan:')) {
+      const orphanUnitId = resolvedSaleId.slice(7);
+      const gross = Math.max(0.01, Number(returnRecord.orphanGrossValue) || 0.01);
+      const net = calculateNetFromGross(gross);
+      const saleDate = deriveUnitSaleDate(returnRecord.orphanUnit, returnRecord.returnDate);
+
+      const salePayload = {
+        unit_id: orphanUnitId,
+        valor_vendido: gross,
+        valor_liquido: net,
+        data_venda: saleDate,
+        previsao_recebimento: saleDate,
+        data_recebimento: saleDate,
+        observacao: 'Venda historica registrada ao abrir devolucao (-13% ML)',
+      };
+
+      const createdSale = await runWithOptionalColumns(
+        (nextPayload) => supabase.from('sales').insert(nextPayload).select('id').single(),
+        salePayload,
+        OPTIONAL_SALE_COLUMNS
+      );
+
+      if (createdSale.error || !createdSale.data?.id) {
+        return mapSaleError(
+          createdSale.error,
+          'Nao foi possivel vincular a venda historica desta unidade antes da devolucao.'
+        );
+      }
+
+      resolvedSaleId = createdSale.data.id;
+    }
+
     return await saveReturnRecord(
       (payload) => supabase.from('returns').insert(payload).select('*').single(),
-      returnRecord,
+      { ...returnRecord, saleId: resolvedSaleId },
       'Nao foi possivel registrar a devolucao.'
     );
   } catch (error) {

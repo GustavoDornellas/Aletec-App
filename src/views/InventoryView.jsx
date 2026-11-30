@@ -36,6 +36,7 @@ export function InventoryView({
   onSaveProduct = async () => ({ success: false, error: { message: 'Salvamento indisponível.' } }),
   onSaveUnit = async () => ({ success: false, error: { message: 'Salvamento indisponível.' } }),
   onSellUnit,
+  onReturnUnit,
 }) {
   const importInputRef = useRef(null);
   const [expandedId, setExpandedId] = useState(null);
@@ -287,6 +288,7 @@ export function InventoryView({
           setIsUnitModalOpen(true);
         }}
         onSellUnit={onSellUnit}
+        onReturnUnit={onReturnUnit}
         onPreviewImage={setPreviewImage}
         onToggleExpanded={(productId) =>
           setExpandedId((currentId) => (currentId === productId ? null : productId))

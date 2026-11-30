@@ -5,6 +5,7 @@ import {
   RETURN_STATUS_REQUESTED,
   UNIT_STATUS_ANNOUNCED,
   UNIT_STATUS_IN_STOCK,
+  UNIT_STATUS_SOLD,
   UNIT_STATUS_OPTIONS,
   getUnitStatusLabel,
   getUnitStatusTone,
@@ -327,20 +328,55 @@ export function buildRecentMovements(products, unitsByProduct, sales, returns, l
     .slice(0, limit);
 }
 
-/** Unidades que podem ser vendidas (em estoque ou anunciadas). */
-export function getSellableUnits(products, unitsByProduct) {
+/**
+ * Unidades marcadas como Vendida em `units` que ainda nao possuem venda ativa em `sales`
+ * (ex.: placas marcadas como vendidas antes da criacao da tabela `sales`).
+ */
+export function getOrphanSoldUnits(products, unitsByProduct, sales = [], returns = []) {
+  const returnBySaleId = buildReturnBySaleId(returns);
+  const unitIdsWithActiveSale = new Set(
+    (Array.isArray(sales) ? sales : [])
+      .filter((sale) => sale?.unitId && !isReturnConfirmed(returnBySaleId.get(sale.id)))
+      .map((sale) => sale.unitId)
+  );
+
   return (products || []).flatMap((product) =>
     (unitsByProduct[product.id] || [])
-      .filter((unit) => [UNIT_STATUS_IN_STOCK, UNIT_STATUS_ANNOUNCED].includes(normalizeUnitStatus(unit.status)))
-      .map((unit) => ({ unit, product }))
+      .filter(
+        (unit) =>
+          normalizeUnitStatus(unit.status) === UNIT_STATUS_SOLD &&
+          !unitIdsWithActiveSale.has(unit.id)
+      )
+      .map((unit) => ({ unit, product, isOrphanSold: true }))
   );
 }
 
+/** Unidades que podem receber lancamento de venda (disponiveis + vendidas sem registro em `sales`). */
+export function getSellableUnits(products, unitsByProduct, sales = [], returns = []) {
+  const availableOptions = (products || []).flatMap((product) =>
+    (unitsByProduct[product.id] || [])
+      .filter((unit) => [UNIT_STATUS_IN_STOCK, UNIT_STATUS_ANNOUNCED].includes(normalizeUnitStatus(unit.status)))
+      .map((unit) => ({ unit, product, isOrphanSold: false }))
+  );
+
+  return [...getOrphanSoldUnits(products, unitsByProduct, sales, returns), ...availableOptions];
+}
+
 /** Alertas reais para o painel de notificacoes. */
-export function buildNotifications(sales, returns) {
+export function buildNotifications(sales, returns, orphanSoldCount = 0) {
   const today = startOfToday();
   const returnBySaleId = buildReturnBySaleId(returns);
   const notifications = [];
+
+  if (orphanSoldCount > 0) {
+    notifications.push({
+      id: 'orphan-sold-units',
+      tone: 'warning',
+      title: `${orphanSoldCount} placa(s) vendida(s) sem lançamento em Vendas`,
+      description: 'Sincronize em 1 clique na aba Vendas ou no Dashboard.',
+      view: 'sales',
+    });
+  }
 
   const overdue = (sales || []).filter((sale) => {
     if (sale.receiptDate || isReturnConfirmed(returnBySaleId.get(sale.id))) {

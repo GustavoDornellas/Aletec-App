@@ -5,32 +5,52 @@ import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/Badge';
 import { formatCurrency, todayKey } from '@/utils/format';
+import { calculateNetFromGross, formatMoneyInput } from '@/utils/validateSale';
 
-function buildInitialState(sale, initialUnitId) {
+function buildInitialState(sale, initialUnitId, sellableUnits) {
+  if (sale) {
+    return {
+      unitId: sale.unitId || '',
+      saleDate: sale.saleDate?.slice(0, 10) || todayKey(),
+      soldValue: formatMoneyInput(sale.soldValue),
+      netValue: formatMoneyInput(sale.netValue),
+      expectedReceiptDate: sale.expectedReceiptDate?.slice(0, 10) || '',
+      receiptDate: sale.receiptDate?.slice(0, 10) || '',
+      note: sale.note || '',
+    };
+  }
+
+  const preselected = initialUnitId
+    ? sellableUnits.find((option) => option.unit.id === initialUnitId)
+    : null;
+  const basePrice = Number(preselected?.product?.price) || 0;
+
   return {
-    unitId: sale?.unitId || initialUnitId || '',
-    saleDate: sale?.saleDate?.slice(0, 10) || todayKey(),
-    soldValue: sale ? String(sale.soldValue).replace('.', ',') : '',
-    netValue: sale ? String(sale.netValue).replace('.', ',') : '',
-    expectedReceiptDate: sale?.expectedReceiptDate?.slice(0, 10) || '',
-    receiptDate: sale?.receiptDate?.slice(0, 10) || '',
-    note: sale?.note || '',
+    unitId: initialUnitId || '',
+    saleDate: todayKey(),
+    soldValue: basePrice > 0 ? formatMoneyInput(basePrice) : '',
+    netValue: basePrice > 0 ? formatMoneyInput(calculateNetFromGross(basePrice)) : '',
+    expectedReceiptDate: '',
+    receiptDate: '',
+    note: '',
   };
 }
 
-function unitLabel({ unit, product }) {
+function unitLabel({ unit, product, isOrphanSold }) {
   const box = unit.box ? ` · ${unit.box}` : '';
-  return `${product.brand || product.name} ${product.pn} — SN ${unit.sn}${box}`;
+  const suffix = isOrphanSold ? ' · [Já vendida — regularizar]' : '';
+  return `${product.brand || product.name} ${product.pn} — SN ${unit.sn}${box}${suffix}`;
 }
 
 function SaleForm({ sale, initialUnitId, sellableUnits, onClose, onSave, onFeedback }) {
-  const [form, setForm] = useState(() => buildInitialState(sale, initialUnitId));
+  const isEditing = Boolean(sale?.id);
+  const [form, setForm] = useState(() => buildInitialState(sale, initialUnitId, sellableUnits));
+  const [isNetManual, setIsNetManual] = useState(isEditing);
   const [receiptMode, setReceiptMode] = useState(sale?.receiptDate ? 'received' : 'pending');
   const [filter, setFilter] = useState('');
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const isEditing = Boolean(sale?.id);
   const visibleUnits = useMemo(() => {
     const normalized = filter.trim().toLowerCase();
 
@@ -45,6 +65,31 @@ function SaleForm({ sale, initialUnitId, sellableUnits, onClose, onSave, onFeedb
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function handleGrossChange(nextGross) {
+    setForm((current) => {
+      const nextNet = isNetManual
+        ? current.netValue
+        : nextGross.trim()
+          ? formatMoneyInput(calculateNetFromGross(nextGross))
+          : '';
+
+      return {
+        ...current,
+        soldValue: nextGross,
+        netValue: nextNet,
+      };
+    });
+  }
+
+  function applyMlDiscount() {
+    const calculated = calculateNetFromGross(form.soldValue);
+
+    if (calculated > 0) {
+      setIsNetManual(false);
+      update('netValue', formatMoneyInput(calculated));
+    }
   }
 
   async function handleSubmit(event) {
@@ -92,12 +137,25 @@ function SaleForm({ sale, initialUnitId, sellableUnits, onClose, onSave, onFeedb
             <select
               value={form.unitId}
               onChange={(event) => {
-                update('unitId', event.target.value);
-                const option = sellableUnits.find((item) => item.unit.id === event.target.value);
+                const nextUnitId = event.target.value;
+                const option = sellableUnits.find((item) => item.unit.id === nextUnitId);
+                const price = Number(option?.product?.price) || 0;
 
-                if (option && !form.soldValue && option.product.price) {
-                  update('soldValue', String(option.product.price).replace('.', ','));
-                }
+                setForm((current) => {
+                  const shouldFillPrice = !current.soldValue && price > 0;
+                  const nextGross = shouldFillPrice ? formatMoneyInput(price) : current.soldValue;
+                  const nextNet =
+                    shouldFillPrice && !isNetManual
+                      ? formatMoneyInput(calculateNetFromGross(price))
+                      : current.netValue;
+
+                  return {
+                    ...current,
+                    unitId: nextUnitId,
+                    soldValue: nextGross,
+                    netValue: nextNet,
+                  };
+                });
               }}
               className="field"
               aria-invalid={Boolean(errors.unitId)}
@@ -113,8 +171,9 @@ function SaleForm({ sale, initialUnitId, sellableUnits, onClose, onSave, onFeedb
               ))}
             </select>
             {selectedOption ? (
-              <p className="text-xs text-fg-subtle">
-                Valor de tabela: {formatCurrency(selectedOption.product.price)}
+              <p className="tabular text-xs text-fg-subtle">
+                Valor de tabela: {formatCurrency(selectedOption.product.price)} · Líquido sugerido (-13% ML):{' '}
+                {formatCurrency(calculateNetFromGross(selectedOption.product.price))}
               </p>
             ) : null}
           </>
@@ -146,7 +205,7 @@ function SaleForm({ sale, initialUnitId, sellableUnits, onClose, onSave, onFeedb
             id="sale-gross"
             inputMode="decimal"
             value={form.soldValue}
-            onChange={(event) => update('soldValue', event.target.value)}
+            onChange={(event) => handleGrossChange(event.target.value)}
             placeholder="0,00"
             className="field tabular"
             aria-invalid={Boolean(errors.soldValue)}
@@ -155,19 +214,34 @@ function SaleForm({ sale, initialUnitId, sellableUnits, onClose, onSave, onFeedb
           {errors.soldValue ? <p className="field-error">{errors.soldValue}</p> : null}
         </div>
         <div>
-          <label htmlFor="sale-net" className="field-label">
-            Valor líquido (R$)
-          </label>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <label htmlFor="sale-net" className="text-xs font-medium text-fg-muted">
+              Valor líquido (R$)
+            </label>
+            <button
+              type="button"
+              onClick={applyMlDiscount}
+              className="text-[11px] font-medium text-fg-subtle underline-offset-2 hover:text-fg hover:underline"
+            >
+              -13% ML
+            </button>
+          </div>
           <input
             id="sale-net"
             inputMode="decimal"
             value={form.netValue}
-            onChange={(event) => update('netValue', event.target.value)}
+            onChange={(event) => {
+              setIsNetManual(true);
+              update('netValue', event.target.value);
+            }}
             placeholder="0,00"
             className="field tabular"
             aria-invalid={Boolean(errors.netValue)}
             required
           />
+          <p className="mt-1 text-[11px] text-fg-subtle">
+            {isNetManual ? 'Valor editado manualmente' : 'Cálculo automático: -13% sobre o bruto'}
+          </p>
           {errors.netValue ? <p className="field-error">{errors.netValue}</p> : null}
         </div>
       </div>
@@ -253,7 +327,7 @@ export function SaleModal({ isOpen, sale, initialUnitId, sellableUnits = [], onC
       onClose={onClose}
       size="lg"
       title={sale?.id ? 'Editar venda' : 'Registrar venda'}
-      description="Ao registrar, a unidade passa automaticamente para o status Vendida."
+      description="Ao registrar, a unidade passa para Vendida e o líquido aplica -13% do Mercado Livre por padrão."
     >
       <SaleForm
         key={sale?.id || initialUnitId || 'new-sale'}

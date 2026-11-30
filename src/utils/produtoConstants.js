@@ -170,6 +170,9 @@ export function getUnitStatusTone(status) {
 export const SALE_ORIGIN_MANUAL = 'manual';
 export const SALE_ORIGIN_MERCADO_LIVRE = 'mercadolivre';
 
+/** Taxa padrao do Mercado Livre (13%) usada para estimar o valor liquido. */
+export const DEFAULT_ML_FEE_RATE = 0.13;
+
 export const RETURN_STATUS_REQUESTED = 'requested';
 export const RETURN_STATUS_CONFIRMED = 'confirmed';
 export const RETURN_STATUS_CANCELED = 'canceled';

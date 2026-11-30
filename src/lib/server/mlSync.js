@@ -1,4 +1,5 @@
 import { ensureValidAccountToken, mlFetch } from '@/lib/server/mlClient';
+import { calculateNetFromGross } from '@/utils/validateSale';
 import {
   RETURN_STATUS_CANCELED,
   RETURN_STATUS_CONFIRMED,
@@ -248,8 +249,9 @@ export async function processVerifiedOrder(supabaseAdmin, account, orderId) {
     Number(firstItem?.unit_price || 0) * Number(firstItem?.quantity || 1);
   const saleFee = Number(firstItem?.sale_fee || 0) * Number(firstItem?.quantity || 1);
 
-  // Tenta obter valores e datas reais de liberacao a partir do pagamento aprovado.
-  let netAmount = Math.max(0, grossAmount - saleFee);
+  // Tenta obter valores e datas reais de liberacao a partir do pagamento aprovado;
+  // caso o pedido nao detalhe taxa nem pagamento, aplica a taxa padrao de 13% do ML.
+  let netAmount = saleFee > 0 ? Math.max(0, grossAmount - saleFee) : calculateNetFromGross(grossAmount);
   let expectedReceiptDate = null;
   let receiptDate = null;
 

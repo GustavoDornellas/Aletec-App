@@ -22,6 +22,7 @@ import {
   deleteSale,
   listReturns,
   listSales,
+  syncOrphanSoldUnits,
   updateReturn,
   updateSale,
 } from '@/services/saleService';
@@ -35,8 +36,10 @@ import {
   updateUnidadeSerial,
   updateUnidadeStatus,
 } from '@/services/unidadeService';
+import { getOrphanSoldUnits } from '@/utils/analytics';
 import { mapCsvRowToPayload } from '@/utils/csv';
 import { buildUnitsByProduct, createInventorySummary, enrichProducts } from '@/utils/inventory';
+import { normalizeUnitStatus, UNIT_STATUS_SOLD } from '@/utils/produtoConstants';
 
 export function useProdutos() {
   const [products, setProducts] = useState([]);
@@ -218,6 +221,18 @@ export function useProdutos() {
       return response;
     }
 
+    // Se a unidade foi salva manualmente com status `Vendida`, garante o registro em `sales` (-13% ML).
+    if (normalizeUnitStatus(unit.status) === UNIT_STATUS_SOLD) {
+      const targetProduct = products.find((item) => item.id === unit.productId);
+      const savedUnits = Array.isArray(response.data) ? response.data : [response.data].filter(Boolean);
+
+      if (targetProduct && savedUnits.length > 0) {
+        await syncOrphanSoldUnits(
+          savedUnits.map((savedUnit) => ({ unit: savedUnit, product: targetProduct }))
+        );
+      }
+    }
+
     await loadInventory({ keepScreen: true });
     return response;
   }
@@ -385,6 +400,15 @@ export function useProdutos() {
     );
   }
 
+  const orphanSoldUnits = useMemo(
+    () => getOrphanSoldUnits(products, unitsByProduct, sales, returns),
+    [products, returns, sales, unitsByProduct]
+  );
+
+  function syncLegacySales() {
+    return runAndReload(() => syncOrphanSoldUnits(orphanSoldUnits));
+  }
+
   const summary = useMemo(
     () => createInventorySummary(products, sales, returns),
     [products, returns, sales]
@@ -396,6 +420,7 @@ export function useProdutos() {
     unitsByProduct,
     sales,
     returns,
+    orphanSoldUnits,
     summary,
     error,
     loading,
@@ -417,5 +442,6 @@ export function useProdutos() {
     markSaleReceived,
     removeSale,
     saveReturn,
+    syncLegacySales,
   };
 }
