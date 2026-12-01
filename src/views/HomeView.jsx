@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { AlertCircle, CheckCircle2, Cpu, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { DashboardSkeleton, DashboardView } from '@/components/DashboardView';
 import { FeedbackAlert } from '@/components/FeedbackAlert';
@@ -272,10 +273,16 @@ export function HomePageContent() {
   if (authLoading) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-fg text-canvas">
-          <Cpu size={22} aria-hidden="true" />
-        </span>
-        <p className="text-sm text-fg-subtle">Carregando o Aletec...</p>
+        <Image
+          src="/logo-aletec.webp"
+          alt="Aletec"
+          width={486}
+          height={102}
+          priority
+          unoptimized
+          className="h-7 w-auto object-contain"
+        />
+        <p className="text-sm text-fg-subtle">Carregando sistema...</p>
       </div>
     );
   }

@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BarChart3,
   Bell,
   Boxes,
-  Cpu,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -153,13 +153,18 @@ export function FloatingNavbar({
         <button
           type="button"
           onClick={() => navigate('dashboard')}
-          className="flex h-10 shrink-0 items-center gap-2.5 rounded-xl pl-1.5 pr-3 transition-colors hover:bg-white/[0.05]"
+          className="flex h-10 shrink-0 items-center rounded-xl px-2.5 transition-colors hover:bg-white/[0.05]"
           aria-label="Aletec, ir para o Dashboard"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-fg text-canvas">
-            <Cpu size={17} aria-hidden="true" />
-          </span>
-          <span className="text-[15px] font-semibold tracking-tight text-fg">Aletec</span>
+          <Image
+            src="/logo-aletec.webp"
+            alt="Aletec"
+            width={486}
+            height={102}
+            priority
+            unoptimized
+            className="h-[22px] w-auto object-contain"
+          />
         </button>
 
         <ul className="mx-auto hidden items-center gap-1 lg:flex">

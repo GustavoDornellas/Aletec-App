@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowRight, Cpu } from 'lucide-react';
+import Image from 'next/image';
+import { ArrowRight } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useAuth } from '@/components/AuthProvider';
 import { FeedbackAlert } from '@/components/FeedbackAlert';
@@ -38,14 +39,17 @@ export function LoginForm() {
         transition={{ duration: 0.2 }}
         className="magic-bento-card w-full max-w-md rounded-2xl border border-line bg-card/92 p-7 sm:p-9"
       >
-        <div className="mb-8 flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-fg text-canvas">
-            <Cpu size={20} aria-hidden="true" />
-          </span>
-          <div>
-            <h1 className="text-lg font-semibold tracking-tight text-fg">Aletec</h1>
-            <p className="text-xs text-fg-subtle">Gestão comercial e controle de estoque</p>
-          </div>
+        <div className="mb-8 space-y-2">
+          <Image
+            src="/logo-aletec.webp"
+            alt="Aletec"
+            width={486}
+            height={102}
+            priority
+            unoptimized
+            className="h-7 w-auto object-contain"
+          />
+          <p className="text-xs text-fg-subtle">Gestão comercial e controle de estoque</p>
         </div>
 
         <div className="mb-6">

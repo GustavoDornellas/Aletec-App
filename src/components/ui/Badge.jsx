@@ -5,6 +5,7 @@ import { cn } from '@/utils/cn';
 const TONES = {
   neutral: 'bg-white/[0.04] text-fg-muted border-white/[0.09]',
   accent: 'bg-white/[0.09] text-fg border-white/[0.15]',
+  info: 'bg-info-soft text-info border-info/25',
   success: 'bg-success-soft text-success border-success/20',
   danger: 'bg-danger-soft text-danger border-danger/20',
   warning: 'bg-warning-soft text-warning border-warning/20',
@@ -13,6 +14,7 @@ const TONES = {
 const DOTS = {
   neutral: 'bg-fg-subtle',
   accent: 'bg-fg',
+  info: 'bg-info',
   success: 'bg-success',
   danger: 'bg-danger',
   warning: 'bg-warning',

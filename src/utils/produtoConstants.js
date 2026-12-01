@@ -152,7 +152,7 @@ export function toDatabaseUnitStatus(status) {
 
 const UNIT_STATUS_TONES = {
   [UNIT_STATUS_IN_STOCK]: 'neutral',
-  [UNIT_STATUS_ANNOUNCED]: 'accent',
+  [UNIT_STATUS_ANNOUNCED]: 'info',
   [UNIT_STATUS_USED]: 'warning',
   [UNIT_STATUS_SOLD]: 'success',
   [UNIT_STATUS_RETURNED]: 'danger',

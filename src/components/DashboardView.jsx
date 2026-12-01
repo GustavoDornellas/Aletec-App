@@ -45,6 +45,7 @@ import {
 const BAR_TONES = {
   neutral: 'bg-fg-subtle',
   accent: 'bg-fg',
+  info: 'bg-info/80',
   success: 'bg-success/80',
   warning: 'bg-warning/80',
   danger: 'bg-danger/80',
